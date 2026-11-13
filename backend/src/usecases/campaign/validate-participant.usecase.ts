@@ -57,6 +57,15 @@ export class ValidateParticipantUseCase {
 
     await this.campaignRepo.validateCampaignParticipant(campaignId, targetUserId);
 
+    const updatedCampaign = await this.campaignRepo.findById(campaignId);
+    if (
+      updatedCampaign &&
+      updatedCampaign.isRecrutementOpen &&
+      updatedCampaign.nbJoueursActuel >= updatedCampaign.nbJoueurs
+    ) {
+      await this.campaignRepo.updateCampaign(campaignId, { isRecrutementOpen: false });
+    }
+
     await this.campaignRepo.createCharacter({
       campagneId: campaignId,
       userId: targetUserId,
