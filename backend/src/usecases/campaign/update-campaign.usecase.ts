@@ -3,6 +3,7 @@ import { IForumRepository, forumRepository } from '../../repositories/forum.repo
 import { CampaignSummary } from '../../types/index.js';
 import { CampaignNotFoundError, ForbiddenError, ValidationError } from '../../errors/domain.errors.js';
 import { FeatureFlipService, featureFlipService } from '../feature/feature-flip.service.js';
+import { ADMIN_PROFILE } from '../user/assign-user-title.usecase.js';
 import {
   SHEET_MODES,
   SheetMode,
@@ -13,6 +14,7 @@ import { validateSheetPages } from '../../schemas/sheet-pages.schema.js';
 export interface UpdateCampaignDTO {
   campaignId: number;
   userId: number;
+  requesterProfil?: number;
   name?: string;
   systeme?: string;
   univers?: string;
@@ -64,9 +66,11 @@ export class UpdateCampaignUseCase {
       throw new CampaignNotFoundError(`La campagne avec l'identifiant ${dto.campaignId} n'existe pas`);
     }
 
-    // Administration de campagne : réservée au MJ propriétaire (un MJ assistant n'y a pas accès)
+    // Administration de campagne : réservée au MJ propriétaire (un MJ assistant n'y a pas accès),
+    // sauf pour un administrateur (profil 2) qui peut configurer toutes les campagnes
     const isMj = campaign.mjId === dto.userId;
-    if (!isMj) {
+    const isAdmin = dto.requesterProfil === ADMIN_PROFILE;
+    if (!isMj && !isAdmin) {
       throw new ForbiddenError('Seul le Maître du Jeu peut modifier cette campagne');
     }
 

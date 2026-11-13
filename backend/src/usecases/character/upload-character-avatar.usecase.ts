@@ -3,6 +3,7 @@ import path from 'node:path';
 import { ICampaignRepository, campaignRepository } from '../../repositories/campaign.repository.js';
 import { CampaignPermissionService, campaignPermissionService } from '../../services/campaign-permission.service.js';
 import { IFileStorage, diskFileStorage } from '../../storage/file-storage.js';
+import { ADMIN_PROFILE } from '../user/assign-user-title.usecase.js';
 import {
   CampaignNotFoundError,
   ForbiddenError,
@@ -12,6 +13,7 @@ import {
 export interface UploadCharacterAvatarInput {
   campagneId: number;
   userId: number;
+  requesterProfil?: number;
   filename: string;
   mimetype: string;
   content: Buffer;
@@ -57,7 +59,7 @@ export class UploadCharacterAvatarUseCase {
       isParticipant = participants.some((p) => p.id === input.userId);
     }
 
-    if (!isParticipant) {
+    if (!isParticipant && input.requesterProfil !== ADMIN_PROFILE) {
       throw new ForbiddenError('Vous devez être membre ou MJ de cette campagne pour téléverser une image');
     }
 

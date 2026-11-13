@@ -153,6 +153,30 @@ describe('UpdateCampaignUseCase', () => {
     );
   });
 
+  it('autorise un administrateur (profil 2) à modifier une campagne dont il n’est pas le MJ', async () => {
+    const { repo } = createMockCampaignRepo();
+    const useCase = new UpdateCampaignUseCase(repo, createMockForumRepo({ isMj: false }));
+
+    const result = await useCase.execute({
+      campaignId: 1,
+      userId: 99,
+      requesterProfil: 2,
+      name: 'Nom modifié par l’admin',
+    });
+
+    assert.equal(result.name, 'Nom modifié par l’admin');
+  });
+
+  it('refuse la modification à un utilisateur standard (profil 0) qui n’est pas le MJ', async () => {
+    const { repo } = createMockCampaignRepo();
+    const useCase = new UpdateCampaignUseCase(repo, createMockForumRepo({ isMj: false }));
+
+    await assert.rejects(
+      () => useCase.execute({ campaignId: 1, userId: 99, requesterProfil: 0, name: 'Nouveau nom' }),
+      ForbiddenError
+    );
+  });
+
   it('lève ValidationError si un champ fourni est invalide', async () => {
     const { repo } = createMockCampaignRepo();
     const useCase = new UpdateCampaignUseCase(repo, createMockForumRepo());

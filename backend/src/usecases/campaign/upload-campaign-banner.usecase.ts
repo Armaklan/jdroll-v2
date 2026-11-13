@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { ICampaignRepository, campaignRepository } from '../../repositories/campaign.repository.js';
 import { IFileStorage, diskFileStorage } from '../../storage/file-storage.js';
+import { ADMIN_PROFILE } from '../user/assign-user-title.usecase.js';
 import {
   CampaignNotFoundError,
   ForbiddenError,
@@ -11,6 +12,7 @@ import {
 export interface UploadCampaignBannerInput {
   campagneId: number;
   userId: number;
+  requesterProfil?: number;
   filename: string;
   mimetype: string;
   content: Buffer;
@@ -47,7 +49,7 @@ export class UploadCampaignBannerUseCase {
       throw new CampaignNotFoundError(`La campagne avec l'identifiant ${input.campagneId} n'existe pas`);
     }
 
-    if (campaign.mjId !== input.userId) {
+    if (campaign.mjId !== input.userId && input.requesterProfil !== ADMIN_PROFILE) {
       throw new ForbiddenError('Seul le Maître du Jeu peut modifier la bannière de la campagne');
     }
 

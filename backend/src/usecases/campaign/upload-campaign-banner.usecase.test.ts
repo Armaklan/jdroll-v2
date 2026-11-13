@@ -165,6 +165,46 @@ describe('UploadCampaignBannerUseCase', () => {
     );
   });
 
+  it('should allow an administrator (profil 2) to upload a banner for a campaign they do not own', async () => {
+    const repo = new MockCampaignRepository([campaign1], [participantUser]);
+    const storage = new MockFileStorage();
+    const useCase = new UploadCampaignBannerUseCase(repo, storage);
+
+    const result = await useCase.execute({
+      campagneId: 1,
+      userId: 77, // Admin, pas le MJ (42)
+      requesterProfil: 2,
+      filename: 'admin-banner.png',
+      mimetype: 'image/png',
+      content: Buffer.from('data'),
+    });
+
+    assert.ok(result.url.startsWith('/files/1/'));
+    assert.deepEqual(repo.updatedBanner, {
+      campaignId: 1,
+      bannerUrl: result.url,
+    });
+  });
+
+  it('should reject banner upload for a standard user (profil 0) who is not the GM', async () => {
+    const repo = new MockCampaignRepository([campaign1], [participantUser]);
+    const storage = new MockFileStorage();
+    const useCase = new UploadCampaignBannerUseCase(repo, storage);
+
+    await assert.rejects(
+      () =>
+        useCase.execute({
+          campagneId: 1,
+          userId: 77,
+          requesterProfil: 0,
+          filename: 'banner.png',
+          mimetype: 'image/png',
+          content: Buffer.from('data'),
+        }),
+      (err: any) => err instanceof ForbiddenError
+    );
+  });
+
   it('should reject upload if user is an unrelated user', async () => {
     const repo = new MockCampaignRepository([campaign1], [participantUser]);
     const storage = new MockFileStorage();

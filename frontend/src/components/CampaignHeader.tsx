@@ -111,6 +111,7 @@ export const CampaignHeader: React.FC<CampaignHeaderProps> = ({
   );
   const isAssistantMj = Boolean(user && campaign.isAssistantMj);
   const isCampaignOwner = Boolean(user && user.id === campaign.mjId);
+  const isSiteAdmin = Boolean(user && user.profil === 2);
   const isPlayer = Boolean(campaign.userRole === 'player');
   const isCampaignMember = Boolean(
     user && (isMj || isPlayer)
@@ -399,8 +400,9 @@ export const CampaignHeader: React.FC<CampaignHeaderProps> = ({
 
         {/* 3 Main Action Links + Admin Config */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* La configuration de la campagne (administration) reste réservée au MJ propriétaire */}
-          {isAdminMode && isCampaignOwner && (
+          {/* La configuration de la campagne (administration) reste réservée au MJ propriétaire,
+              sauf pour un administrateur du site (profil 2) qui peut configurer toutes les campagnes */}
+          {(isSiteAdmin || (isAdminMode && isCampaignOwner)) && (
             <a
               href={`/campaigns/${campaign.id}/edit`}
               onClick={(e) => handleLinkClick(e, `/campaigns/${campaign.id}/edit`)}

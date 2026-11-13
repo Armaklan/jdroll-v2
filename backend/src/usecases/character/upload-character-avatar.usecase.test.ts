@@ -186,6 +186,23 @@ describe('UploadCharacterAvatarUseCase', () => {
     assert.equal(storage.savedFiles.length, 1);
   });
 
+  it('permet à un administrateur (profil 2) non MJ non participant de téléverser une image', async () => {
+    const repo = new MockCampaignRepository([campaign1], [participantUser]);
+    const storage = new MockFileStorage();
+    const useCase = new UploadCharacterAvatarUseCase(repo, storage, stubPermissions());
+
+    const result = await useCase.execute({
+      campagneId: 1,
+      userId: 77, // Admin, ni MJ ni participant
+      requesterProfil: 2,
+      filename: 'vignette.png',
+      mimetype: 'image/png',
+      content: Buffer.from('data'),
+    });
+
+    assert.ok(result.url.startsWith('/files/1/'));
+  });
+
   it('should reject upload if user is not GM and not participant', async () => {
     const repo = new MockCampaignRepository([campaign1], [participantUser]);
     const storage = new MockFileStorage();

@@ -60,6 +60,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
   const [showLeaveModal, setShowLeaveModal] = React.useState<boolean>(false);
 
   const isMj = Boolean(user && user.id === campaign.mjId);
+  const isAdmin = Boolean(user && user.profil === 2);
   const isPlayer = Boolean(
     campaign.userRole === 'player' ||
     (user && campaign.characterName)
@@ -300,7 +301,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
 
         <div className="flex items-center gap-1.5 ml-auto">
           {/* Configurer button (if master / admin) */}
-          {(isMj || roleContext === 'master') && (
+          {(isMj || isAdmin || roleContext === 'master') && (
             <button
               type="button"
               onClick={handleConfigureClick}

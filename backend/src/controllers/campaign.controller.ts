@@ -499,6 +499,7 @@ export class CampaignController {
       const campaign = await this.updateCampaignUseCaseService.execute({
         campaignId: parseParams.data.id,
         userId: user.id,
+        requesterProfil: user.profil,
         ...parseBody.data,
       });
 
@@ -2097,6 +2098,7 @@ export class CampaignController {
       const result = await this.uploadCharacterAvatarUseCaseService.execute({
         campagneId: campaignId,
         userId: user.id,
+        requesterProfil: user.profil,
         filename: file.filename,
         mimetype: file.mimetype,
         content: buffer,
@@ -2141,6 +2143,7 @@ export class CampaignController {
       const result = await this.uploadCampaignBannerUseCaseService.execute({
         campagneId: campaignId,
         userId: user.id,
+        requesterProfil: user.profil,
         filename: file.filename,
         mimetype: file.mimetype,
         content: buffer,

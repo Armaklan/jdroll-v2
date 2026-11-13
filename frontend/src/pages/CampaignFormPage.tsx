@@ -276,8 +276,8 @@ export const CampaignFormPage: React.FC<CampaignFormPageProps> = ({ mode: propMo
       try {
         const campaign = await campaignsApi.getCampaign(campaignId);
 
-        // Security check: only MJ or Admin can edit
-        if (user && campaign.mjId !== user.id && user.profil !== 1) {
+        // Security check: only the owning GM, or a site administrator (profil 2), can edit
+        if (user && campaign.mjId !== user.id && user.profil !== 1 && user.profil !== 2) {
           setLoadError("Vous n'êtes pas autorisé à modifier la configuration de cette campagne.");
           setIsLoading(false);
           return;
