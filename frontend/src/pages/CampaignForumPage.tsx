@@ -12,6 +12,7 @@ import {AppView} from '../components/Navbar';
 import {useAuth} from '../contexts/AuthContext';
 import {DiceTowerModal} from '../components/DiceTowerModal';
 import {CampaignHeader} from '../components/CampaignHeader';
+import {CampaignFooter} from '../components/CampaignFooter';
 import {UserPseudoLink} from '../components/UserPseudoLink';
 import {formatDate, formatDayDate} from '../utils/date';
 import { retryWithServiceWorkerRefresh } from '../utils/service-worker';
@@ -2651,6 +2652,15 @@ export const CampaignForumPage: React.FC<CampaignForumPageProps> = ({
           </div>
         </div>
       )}
+
+      {/* Footer de campagne : mêmes boutons que le header */}
+      <CampaignFooter
+        campaign={campaign}
+        activeTab="forum"
+        isAdminMode={isAdminMode}
+        onOpenDiceTower={() => setIsDiceTowerOpen(true)}
+      />
+
       {/* Modal: Confirmation de suppression de Section */}
       {deletingSection && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">

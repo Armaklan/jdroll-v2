@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { campaignsApi } from '../api/campaigns';
 import { CampaignHeader } from '../components/CampaignHeader';
+import { CampaignFooter } from '../components/CampaignFooter';
 import { GlobalFloatingSearch } from '../components/GlobalFloatingSearch';
 import { WysiwygEditor } from '../components/WysiwygEditor';
 import { DiceTowerModal } from '../components/DiceTowerModal';
@@ -606,6 +607,15 @@ export const CampaignNotesPage: React.FC<CampaignNotesPageProps> = ({
           )}
         </div>
       </div>
+
+      {/* Footer de campagne : mêmes boutons que le header (masqué pour les notes globales) */}
+      {effectiveCampaignId !== 0 && data?.campaign &&
+        <CampaignFooter
+          campaign={data.campaign!}
+          activeTab="notes"
+          onOpenDiceTower={() => setIsDiceTowerOpen(true)}
+        />
+      }
 
       {/* Delete Confirmation Modal */}
       {noteToDelete && (

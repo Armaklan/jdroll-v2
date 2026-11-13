@@ -5,6 +5,7 @@ import {campaignsApi} from '../api/campaigns';
 import {WysiwygEditor} from '../components/WysiwygEditor';
 import {DiceTowerModal} from '../components/DiceTowerModal';
 import {CampaignHeader} from '../components/CampaignHeader';
+import {CampaignFooter} from '../components/CampaignFooter';
 import {GraphicSheetPages} from '../components/GraphicSheetPages';
 import {ProgrammedSheetRenderer} from '../components/ProgrammedSheetRenderer';
 import {CharacterWidgetsRenderer} from '../components/CharacterWidgetsRenderer';
@@ -1890,6 +1891,14 @@ export const CampaignCharactersPage: React.FC<CampaignCharactersPageProps> = ({
           </div>
         </div>
       )}
+
+      {/* Footer de campagne : mêmes boutons que le header */}
+      <CampaignFooter
+        campaign={campaign}
+        activeTab="characters"
+        onOpenDiceTower={() => setIsDiceTowerOpen(true)}
+      />
+
       {/* Modal: Création / Modification de catégorie de PNJ */}
       {isCategoryModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150">

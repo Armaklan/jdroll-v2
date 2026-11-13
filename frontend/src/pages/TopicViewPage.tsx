@@ -10,6 +10,7 @@ import { UserPseudoLink } from '../components/UserPseudoLink';
 import { WysiwygEditor } from '../components/WysiwygEditor';
 import { DiceTowerModal } from '../components/DiceTowerModal';
 import { CampaignHeader } from '../components/CampaignHeader';
+import { CampaignFooter } from '../components/CampaignFooter';
 import { GlobalFloatingSearch } from '../components/GlobalFloatingSearch';
 import { CharacterWidgetsRenderer } from '../components/CharacterWidgetsRenderer';
 import { CharacterDetailModal } from '../components/CharacterDetailModal';
@@ -1854,6 +1855,16 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
           </form>
           </>
         )}
+
+        {/* Footer de campagne : mêmes boutons que le header */}
+        {topicDetail.campaign && (
+          <CampaignFooter
+            campaign={topicDetail.campaign}
+            activeTab="topic"
+            onOpenDiceTower={() => setIsDiceTowerOpen(true)}
+          />
+        )}
+
         {topicDetail && Boolean(topicDetail.campagneId && (topicDetail.userRole === 'mj' || topicDetail.userRole === 'player')) && (
           <DiceTowerModal
             isOpen={isDiceTowerOpen}

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { campaignsApi } from '../api/campaigns';
 import { CampaignHeader } from '../components/CampaignHeader';
+import { CampaignFooter } from '../components/CampaignFooter';
 import { DiceTowerModal } from '../components/DiceTowerModal';
 import { CampaignSummary, CarteSummary } from '../types/campaign';
 import {
@@ -346,6 +347,17 @@ export const CampaignCartesPage: React.FC = () => {
           </div>
         )}
       </main>
+
+      {/* Footer de campagne : mêmes boutons que le header */}
+      {campaign && (
+        <div className="max-w-7xl w-full mx-auto px-4 pb-6">
+          <CampaignFooter
+            campaign={campaign}
+            activeTab="cartes"
+            onOpenDiceTower={() => setIsDiceTowerOpen(true)}
+          />
+        </div>
+      )}
 
       {/* Modal Création de Carte */}
       {isCreateModalOpen && (
