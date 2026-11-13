@@ -78,12 +78,23 @@ test.describe('Profil public', () => {
       headers: { Authorization: `Bearer ${target.token}` },
       data: {
         description: '<p>Vieux rôliste du dimanche</p>',
-        titre: 'Conteur émérite',
         birthDate: '1990-05-05',
       },
     });
     expect(profileResponse.ok()).toBeTruthy();
     await declareCurrentAbsence(request, target.token, 'Congés bien mérités');
+
+    // Le titre est affecté par un administrateur (un membre ne peut pas se l'attribuer)
+    const adminLogin = await request.post('/api/auth/login', {
+      data: { username: 'admin', password: 'password' },
+    });
+    expect(adminLogin.ok(), await adminLogin.text()).toBeTruthy();
+    const admin = await adminLogin.json();
+    const assignResponse = await request.put(`/api/users/${target.user.id}/titre`, {
+      headers: { Authorization: `Bearer ${admin.token}` },
+      data: { titre: 'Conteur émérite' },
+    });
+    expect(assignResponse.ok(), await assignResponse.text()).toBeTruthy();
 
     // Le visiteur connecté consulte la liste des derniers inscrits
     await setBrowserToken(page, viewer.token);

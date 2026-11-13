@@ -11,7 +11,6 @@ import {
   User as UserIcon,
   Mail,
   Image as ImageIcon,
-  Type,
   Calendar,
   Check,
   ChevronLeft,
@@ -143,7 +142,6 @@ export const SettingsPage: React.FC = () => {
     mail: '',
     avatar: '',
     description: '',
-    titre: '',
     birthDate: null,
   });
 
@@ -272,7 +270,6 @@ export const SettingsPage: React.FC = () => {
       mail: currentUser.mail,
       avatar: currentUser.avatar,
       description: currentUser.description,
-      titre: currentUser.titre,
       birthDate: currentUser.birthDate || null,
     });
     setSettings({
@@ -299,7 +296,6 @@ export const SettingsPage: React.FC = () => {
         mail: user.mail,
         avatar: user.avatar,
         description: user.description,
-        titre: user.titre,
         birthDate: user.birthDate ?? null,
       });
       setAvatarMode(user.avatar && user.avatar.startsWith('/files/') ? 'upload' : 'url');
@@ -366,7 +362,6 @@ export const SettingsPage: React.FC = () => {
       if (formData.mail !== user?.mail) dataToSend.mail = formData.mail;
       if (formData.avatar !== user?.avatar) dataToSend.avatar = formData.avatar;
       if (formData.description !== user?.description) dataToSend.description = formData.description;
-      if (formData.titre !== user?.titre) dataToSend.titre = formData.titre;
       if (formData.birthDate !== user?.birthDate) dataToSend.birthDate = formData.birthDate;
 
       if (Object.keys(dataToSend).length === 0) {
@@ -833,21 +828,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
           />
         </div>
       )}
-    </div>
-
-    {/* Titre */}
-    <div>
-      <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
-        <Type className="w-4 h-4" />
-        Titre
-      </label>
-      <input
-        type="text"
-        value={formData.titre}
-        onChange={(e) => onChange('titre', e.target.value)}
-        placeholder="Votre titre (ex: Maître du Jeu)"
-        className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 transition"
-      />
     </div>
 
     {/* Description (Wysiwyg) */}

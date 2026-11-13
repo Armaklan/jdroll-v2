@@ -24,7 +24,6 @@ export interface UpdateProfileData {
   mail?: string;
   avatar?: string;
   description?: string;
-  titre?: string;
   birthDate?: string | null;
 }
 

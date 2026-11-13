@@ -11,7 +11,9 @@ export class UpdateUserProfileUseCase {
       throw new UserNotFoundError(`Utilisateur avec l'ID ${userId} introuvable`);
     }
 
-    return this.userRepo.updateProfile(userId, data);
+    // Le titre est réservé aux administrateurs (via AssignUserTitleUseCase)
+    const { titre, ...editableData } = data;
+    return this.userRepo.updateProfile(userId, editableData);
   }
 }
 

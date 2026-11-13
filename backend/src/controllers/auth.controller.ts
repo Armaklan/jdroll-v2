@@ -35,7 +35,6 @@ const updateProfileSchema = z.object({
   mail: z.string().email().optional(),
   avatar: z.string().optional(),
   description: z.string().optional(),
-  titre: z.string().optional(),
   birthDate: z.string().nullable().optional(),
 });
 

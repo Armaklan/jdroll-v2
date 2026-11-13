@@ -91,14 +91,12 @@ describe('UpdateUserProfileUseCase', () => {
       mail: 'newmail@example.com',
       avatar: 'new-avatar.png',
       description: 'new description',
-      titre: 'new title',
       birthDate: '2001-01-01',
     });
 
     assert.equal(result.mail, 'newmail@example.com');
     assert.equal(result.avatar, 'new-avatar.png');
     assert.equal(result.description, 'new description');
-    assert.equal(result.titre, 'new title');
     assert.equal(result.birthDate, '2001-01-01');
     assert.equal(result.username, 'testuser'); // username should not change
     assert.equal(result.id, createdUser.id); // id should not change
@@ -124,5 +122,24 @@ describe('UpdateUserProfileUseCase', () => {
     assert.equal(result.avatar, 'new-avatar.png');
     assert.equal(result.mail, 'oldmail@example.com'); // unchanged
     assert.equal(result.description, 'old description'); // unchanged
+  });
+
+  it('should not update titre when provided (titre is admin-only)', async () => {
+    const repo = new InMemoryUserRepository();
+    const useCase = new UpdateUserProfileUseCase(repo);
+
+    const createdUser = await repo.create({
+      username: 'testuser',
+      mail: 'oldmail@example.com',
+      passwordHash: 'hashed',
+    });
+
+    const result = await useCase.execute(createdUser.id, {
+      description: 'new description',
+      titre: 'titre usurpé',
+    } as UpdateUserProfileData);
+
+    assert.equal(result.titre, ''); // unchanged
+    assert.equal(result.description, 'new description');
   });
 });

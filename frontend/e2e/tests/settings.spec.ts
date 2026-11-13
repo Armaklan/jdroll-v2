@@ -131,6 +131,24 @@ test.describe('Settings - Profil', () => {
     await settingsPage.wysiwygEditor.type('Ma description de test');
     await expect(settingsPage.wysiwygEditor).toContainText('Ma description de test');
   });
+
+  test("Titre : pas éditable depuis les réglages (réservé aux administrateurs)", async ({ page, request }) => {
+    // Le champ d'édition du titre est absent de la page de réglages
+    await expect(page.getByPlaceholder('Votre titre (ex: Maître du Jeu)')).toHaveCount(0);
+
+    // L'API de mise à jour du profil ignore également le titre
+    const token = await page.evaluate(() => localStorage.getItem('jdroll_token'));
+    const response = await request.put('/api/auth/profile', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { titre: 'Usurpateur' },
+    });
+    expect(response.ok()).toBeTruthy();
+
+    // Après rechargement, le titre affiché n'a pas changé
+    await page.reload();
+    await settingsPage.switchToProfileTab();
+    await expect(page.getByText('Usurpateur')).toHaveCount(0);
+  });
 });
 
 /**
