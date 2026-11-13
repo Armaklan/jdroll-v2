@@ -1,5 +1,8 @@
 import { config } from '../config/env.js';
 
+/** Nom du feature flip activant le correcteur grammatical */
+export const GRAMMAR_CHECKER_FEATURE = 'grammar-checker';
+
 /** Taille maximale de texte acceptée pour une vérification grammaticale */
 export const MAX_GRAMMAR_TEXT_LENGTH = 20000;
 

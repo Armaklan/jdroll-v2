@@ -20,11 +20,14 @@ const A_MATCH: GrammarMatch = {
   category: 'Test',
 };
 
-async function buildTestApp(check: typeof import('../services/languagetool.service.js').checkGrammar) {
+async function buildTestApp(
+  check: typeof import('../services/languagetool.service.js').checkGrammar,
+  isEnabled: () => Promise<boolean> = async () => true
+) {
   const app = Fastify({ logger: false });
   // Stub d'authentification : les tests valident le contrat du contrôleur, pas le JWT
   app.decorate('authenticate', async () => {});
-  const controller = new GrammarController(check);
+  const controller = new GrammarController(check, isEnabled);
   app.register(async (instance) => {
     controller.registerRoutes(instance as never);
   });
@@ -107,6 +110,27 @@ describe('GrammarController (POST /api/grammar/check)', () => {
     });
 
     assert.equal(res.statusCode, 400);
+    await app.close();
+  });
+
+  it('retourne 403 lorsque le feature flip grammar-checker est désactivé', async () => {
+    const app = await buildTestApp(
+      async (input) => {
+        checkCalls.push({ text: input.text, language: input.language });
+        return [A_MATCH];
+      },
+      async () => false
+    );
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/grammar/check',
+      payload: { text: 'Bonjour madame' },
+    });
+
+    assert.equal(res.statusCode, 403);
+    assert.ok(res.json().error);
+    assert.equal(checkCalls.length, 0);
     await app.close();
   });
 

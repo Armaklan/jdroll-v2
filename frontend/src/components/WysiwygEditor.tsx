@@ -51,6 +51,7 @@ import { uploadsApi } from '../api/uploads';
 import { grammarApi, GrammarMatch } from '../api/grammar';
 import { buildTextIndex, resolveMatchRange } from '../utils/grammar-text-index';
 import { WysiwygGrammarOverlay } from './WysiwygGrammarOverlay';
+import { useFeatures } from '../contexts/FeatureContext';
 
 interface WysiwygEditorProps {
   value: string;
@@ -84,6 +85,11 @@ export const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isSourceMode, setIsSourceMode] = useState<boolean>(false);
   const isUpdatingFromProp = useRef<boolean>(false);
+
+  // Feature flip grammar-checker : le correcteur n'est proposé que si la
+  // fonctionnalité est activée sur l'instance
+  const { isFeatureEnabled } = useFeatures();
+  const isGrammarFeatureEnabled = isFeatureEnabled('grammar-checker');
 
   // Drag & drop state for images
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
@@ -216,7 +222,7 @@ export const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
     if (grammarDebounceRef.current) {
       clearTimeout(grammarDebounceRef.current);
     }
-    if (disabled || isSourceMode || !isGrammarEnabled) {
+    if (disabled || isSourceMode || !isGrammarEnabled || !isGrammarFeatureEnabled) {
       setGrammarMatches([]);
       setGrammarEditorEl(null);
       return;
@@ -244,7 +250,7 @@ export const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
         clearTimeout(grammarDebounceRef.current);
       }
     };
-  }, [value, isGrammarEnabled, isSourceMode, disabled]);
+  }, [value, isGrammarEnabled, isGrammarFeatureEnabled, isSourceMode, disabled]);
 
   // Applique un remplacement proposé par le correcteur : le match (offset texte
   // brut) est re-résolu sur le DOM courant puis remplacé dans l'éditeur
@@ -1539,24 +1545,26 @@ export const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
             <span className="hidden sm:inline">Options</span>
             {showMoreOptions ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
           </button>
-          <button
-            type="button"
-            onClick={() => setIsGrammarEnabled((prev) => !prev)}
-            disabled={disabled}
-            title={isGrammarEnabled ? 'Désactiver le correcteur grammatical' : 'Activer le correcteur grammatical (surlignage en direct)'}
-            className={`relative p-1.5 rounded-lg transition cursor-pointer ${
-              isGrammarEnabled
-                ? 'bg-amber-100 text-amber-700 shadow-xs'
-                : 'hover:bg-slate-200 text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <SpellCheck className="w-4 h-4" />
-            {isGrammarEnabled && grammarMatches.length > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-600 text-white text-[10px] font-bold flex items-center justify-center">
-                {grammarMatches.length > 9 ? '9+' : grammarMatches.length}
-              </span>
-            )}
-          </button>
+          {isGrammarFeatureEnabled && (
+            <button
+              type="button"
+              onClick={() => setIsGrammarEnabled((prev) => !prev)}
+              disabled={disabled}
+              title={isGrammarEnabled ? 'Désactiver le correcteur grammatical' : 'Activer le correcteur grammatical (surlignage en direct)'}
+              className={`relative p-1.5 rounded-lg transition cursor-pointer ${
+                isGrammarEnabled
+                  ? 'bg-amber-100 text-amber-700 shadow-xs'
+                  : 'hover:bg-slate-200 text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <SpellCheck className="w-4 h-4" />
+              {isGrammarEnabled && grammarMatches.length > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-600 text-white text-[10px] font-bold flex items-center justify-center">
+                  {grammarMatches.length > 9 ? '9+' : grammarMatches.length}
+                </span>
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={handleRemoveFormat}

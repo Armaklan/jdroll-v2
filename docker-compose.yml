@@ -36,13 +36,13 @@ services:
     container_name: jdroll-languagetool
     restart: unless-stopped
     environment:
-      Java_Xms: "256m"
-      Java_Xmx: "1g"
+      Java_Xms: "512m"
+      Java_Xmx: "600m"
       # Préchauffe les pipelines à démarrage (évite la latence du premier appel)
       langtool_pipelinePrewarming: "true"
     ports:
       - "8010:8010"
-    mem_limit: 1300m
+    mem_limit: 650m
 
   jd-phpmyadmin:
     image: phpmyadmin:latest

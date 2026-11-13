@@ -3,10 +3,12 @@ import { z } from 'zod';
 import {
   checkGrammar,
   DEFAULT_GRAMMAR_LANGUAGE,
+  GRAMMAR_CHECKER_FEATURE,
   GRAMMAR_LANGUAGES,
   MAX_GRAMMAR_TEXT_LENGTH,
   LanguageToolUnavailableError,
 } from '../services/languagetool.service.js';
+import { featureFlipService } from '../usecases/feature/feature-flip.service.js';
 
 const checkBodySchema = z.object({
   text: z.string().min(1).max(MAX_GRAMMAR_TEXT_LENGTH),
@@ -15,7 +17,9 @@ const checkBodySchema = z.object({
 
 export class GrammarController {
   constructor(
-    private readonly check: typeof checkGrammar = checkGrammar
+    private readonly check: typeof checkGrammar = checkGrammar,
+    private readonly isGrammarCheckerEnabled: () => Promise<boolean> = () =>
+      featureFlipService.isEnabled(GRAMMAR_CHECKER_FEATURE)
   ) {}
 
   /**
@@ -28,6 +32,12 @@ export class GrammarController {
       return reply.status(400).send({
         error: 'Corps de requête invalide',
         details: bodyResult.error.format(),
+      });
+    }
+
+    if (!(await this.isGrammarCheckerEnabled())) {
+      return reply.status(403).send({
+        error: 'La fonctionnalité correcteur grammatical n\'est pas activée sur cette instance',
       });
     }
 
