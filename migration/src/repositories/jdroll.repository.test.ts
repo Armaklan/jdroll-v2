@@ -87,3 +87,43 @@ test('deleteCampaignMigration supprime les droits can_read avant les topics', as
     assert.ok(canReadIndex < topicIndex);
   });
 });
+
+test('findUserIdByUsername utilise le CSV en priorité et sans tenir compte de la casse', async () => {
+  const originalQuery = targetPool.query;
+  const queries: RecordedQuery[] = [];
+  (targetPool as any).query = async (sql: string, params: any[] = []) => {
+    queries.push({ sql, params });
+    return [[{ id: 9999 }]];
+  };
+
+  try {
+    const target = new MysqlJdrollTarget();
+    assert.equal(await target.findUserIdByUsername('kYsIcUx'), 1622);
+    assert.equal(await target.findUserIdByUsername('JENESSIA (AKIRA)'), 2771);
+    assert.equal(queries.length, 0);
+  } finally {
+    (targetPool as any).query = originalQuery;
+  }
+});
+
+test('findUserIdByUsername conserve la recherche par pseudo si le CSV ne contient pas l’utilisateur', async () => {
+  const originalQuery = targetPool.query;
+  const queries: RecordedQuery[] = [];
+  (targetPool as any).query = async (sql: string, params: any[] = []) => {
+    queries.push({ sql, params });
+    return [[{ id: 999 }]];
+  };
+
+  try {
+    const target = new MysqlJdrollTarget();
+    assert.equal(await target.findUserIdByUsername('PseudoAbsentDuCsv'), 999);
+    assert.deepEqual(queries, [
+      {
+        sql: 'SELECT id FROM user WHERE username = ? LIMIT 1',
+        params: ['PseudoAbsentDuCsv'],
+      },
+    ]);
+  } finally {
+    (targetPool as any).query = originalQuery;
+  }
+});

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
 import {
   NewCampaignData,
@@ -67,6 +69,31 @@ const MAPPING_TABLE_DDL = `
 
 const POST_BATCH_SIZE = 500;
 const DICE_ROLL_BATCH_SIZE = 500;
+const USER_MAPPING_CSV_PATH = fileURLToPath(new URL('../../users.csv', import.meta.url));
+
+function loadUserMappings(csvPath: string): Map<string, number> {
+  const mappings = new Map<string, number>();
+  const lines = readFileSync(csvPath, 'utf8').split(/\r?\n/);
+
+  for (const line of lines.slice(1)) {
+    if (!line.trim()) {
+      continue;
+    }
+    const separatorIndex = line.indexOf(';');
+    if (separatorIndex === -1) {
+      continue;
+    }
+    const pseudo = line.slice(0, separatorIndex).trim();
+    const id = Number(line.slice(separatorIndex + 1).trim());
+    if (pseudo && Number.isInteger(id) && id > 0) {
+      mappings.set(pseudo.toLowerCase(), id);
+    }
+  }
+
+  return mappings;
+}
+
+const USER_ID_BY_ESPRITJDR_PSEUDO = loadUserMappings(USER_MAPPING_CSV_PATH);
 
 function placeholders(count: number): string {
   return `(${', ?'.repeat(count).slice(2)})`;
@@ -92,6 +119,11 @@ export class MysqlJdrollTarget implements IJdrollTarget {
   }
 
   async findUserIdByUsername(username: string): Promise<number | null> {
+    const mappedUserId = USER_ID_BY_ESPRITJDR_PSEUDO.get(username.trim().toLowerCase());
+    if (mappedUserId !== undefined) {
+      return mappedUserId;
+    }
+
     const row = await targetQueryOne<{ id: number }>(
       'SELECT id FROM user WHERE username = ? LIMIT 1',
       [username]

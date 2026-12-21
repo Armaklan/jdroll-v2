@@ -24,6 +24,10 @@ Pour une campagne espritjdr donnée (argument `--campaign-id`) :
   attribué à cet utilisateur.
 - **Rattachement aux utilisateurs jdroll existants** (par pseudo de l'utilisateur
   espritjdr lié à l'intervenant) :
+  - le fichier `users.csv` (`pseudo_espritjdr;id_jdroll`) permet de forcer la
+    correspondance avec un identifiant jdroll ; la recherche dans ce fichier ne
+    tient pas compte de la casse et est effectuée avant la recherche par pseudo
+    dans la base jdroll, qui reste le repli pour les pseudos absents du CSV ;
   - un CREA (type 1) unique dont le pseudo existe côté jdroll devient MJ de la
     campagne (sinon le compte technique reste MJ) ; un utilisateur lié à la
     fois au CREA et à un MJ (type 2) est considéré simplement MJ : il n'est pas
