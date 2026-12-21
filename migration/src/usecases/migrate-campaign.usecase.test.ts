@@ -24,6 +24,7 @@ import {
   SourceSection,
   SourceGroupe,
   SourceTheme,
+  SourceAccessRight,
   SourcePost,
   SourceIntervenant,
   SourceMjIntervenant,
@@ -207,6 +208,7 @@ class InMemorySource implements IEspritJdrSource {
   diceRequests: SourceDiceRequest[] = DICE_REQUESTS;
   fiche: SourceFiche | null = null;
   habillage: SourceHabillage | null = HABILLAGE;
+  accessRights: SourceAccessRight[] = [];
 
   async getFiche(ficheId: number): Promise<SourceFiche | null> {
     return this.fiche && this.fiche.id === ficheId ? this.fiche : null;
@@ -214,6 +216,10 @@ class InMemorySource implements IEspritJdrSource {
 
   async getHabillageByCampaign(): Promise<SourceHabillage | null> {
     return this.habillage;
+  }
+
+  async getAccessRights(): Promise<SourceAccessRight[]> {
+    return this.accessRights;
   }
 
   async getCampaign(campaignId: number): Promise<SourceCampaign | null> {
@@ -647,6 +653,51 @@ test('migrate une campagne complète : utilisateur technique, campagne, sections
     assistants: 0,
     sheet: null,
   });
+});
+
+test('applique les droits des topics : public si tous ont accès, privé avec les joueurs autorisés sinon', async () => {
+  const source = new InMemorySource();
+  source.accessRights = [
+    // Le topic 59028 hérite de l'espace 4652 : les trois intervenants y ont accès.
+    { level: 'espace', entityId: 4652, intervenantId: 50 },
+    { level: 'espace', entityId: 4652, intervenantId: 68 },
+    { level: 'espace', entityId: 4652, intervenantId: 43 },
+    // La section autoriserait tout le monde, mais le droit du thème 59030 est plus proche.
+    { level: 'section', entityId: 10746, intervenantId: 50 },
+    { level: 'section', entityId: 10746, intervenantId: 68 },
+    { level: 'section', entityId: 10746, intervenantId: 43 },
+    { level: 'theme', entityId: 59030, intervenantId: 50 },
+    { level: 'theme', entityId: 59030, intervenantId: 43 },
+  ];
+  const target = new InMemoryTarget();
+  target.knownUsers = { Armaklan: 500, Quincey: 501, Arkeos: 600 };
+
+  await buildUseCase(source, target).execute(1356);
+
+  const publicTopic = target.createdTopics.find((t: any) => t.sourceKey === 'theme:59028');
+  const privateTopic = target.createdTopics.find((t: any) => t.sourceKey === 'theme:59030');
+  assert.equal(publicTopic.data.isPrivate, false);
+  assert.deepEqual(publicTopic.data.canReadUserIds, []);
+  assert.equal(privateTopic.data.isPrivate, true);
+  // 50 -> Armaklan (500). 43 -> Arkeos (600), mais le MJ propriétaire a déjà accès.
+  assert.deepEqual(privateTopic.data.canReadUserIds, [500]);
+});
+
+test('hérite du droit de section et ignore les utilisateurs jdroll inconnus', async () => {
+  const source = new InMemorySource();
+  source.accessRights = [
+    { level: 'section', entityId: 10746, intervenantId: 50 },
+    { level: 'section', entityId: 10746, intervenantId: 68 },
+  ];
+  const target = new InMemoryTarget();
+  target.knownUsers = { Armaklan: 500 };
+
+  await buildUseCase(source, target).execute(1356);
+
+  const privateTopic = target.createdTopics.find((t: any) => t.sourceKey === 'theme:59030');
+  assert.equal(privateTopic.data.isPrivate, true);
+  // Quincey (68) n'a pas de compte jdroll connu : il ne peut pas être inscrit dans can_read.
+  assert.deepEqual(privateTopic.data.canReadUserIds, [500]);
 });
 
 test('lève CampaignNotFoundError si la campagne source n\'existe pas', async () => {

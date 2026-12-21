@@ -4,6 +4,8 @@ import {
   SourceSection,
   SourceGroupe,
   SourceTheme,
+  SourceAccessLevel,
+  SourceAccessRight,
   SourcePost,
   SourceIntervenant,
   SourceMjIntervenant,
@@ -20,6 +22,7 @@ export interface IEspritJdrSource {
   getSections(campaignId: number): Promise<SourceSection[]>;
   getGroupes(campaignId: number): Promise<SourceGroupe[]>;
   getThemes(campaignId: number): Promise<SourceTheme[]>;
+  getAccessRights(campaignId: number): Promise<SourceAccessRight[]>;
   getIntervenantsByCampaign(campaignId: number): Promise<SourceIntervenant[]>;
   getMjIntervenantsByCampaign(campaignId: number): Promise<SourceMjIntervenant[]>;
   getPostsByTheme(themeId: number): Promise<SourcePost[]>;
@@ -70,6 +73,12 @@ interface ThemeRow {
   titre: string;
   statut_theme_ID: number;
   ordre: number;
+}
+
+interface AccessRightRow {
+  source_level: SourceAccessLevel;
+  entity_id: number;
+  intervenant_ID: number;
 }
 
 interface PostRow {
@@ -232,6 +241,40 @@ export class MysqlEspritJdrSource implements IEspritJdrSource {
       titre: row.titre,
       statutThemeId: row.statut_theme_ID,
       ordre: row.ordre,
+    }));
+  }
+
+  async getAccessRights(campaignId: number): Promise<SourceAccessRight[]> {
+    const rows = await query<AccessRightRow>(
+      `SELECT 'espace' AS source_level,
+              d.espace_campagne_ID AS entity_id,
+              d.intervenant_ID AS intervenant_ID
+         FROM droits_espace d
+         JOIN espace_campagne e ON e.ID = d.espace_campagne_ID
+        WHERE e.campagne_ID = ?
+       UNION ALL
+       SELECT 'section', d.espace_section_ID, d.intervenant_ID
+         FROM droits_section d
+         JOIN espace_section s ON s.ID = d.espace_section_ID
+         JOIN espace_campagne e ON e.ID = s.espace_campagne_ID
+        WHERE e.campagne_ID = ?
+       UNION ALL
+       SELECT 'groupe', d.groupe_campagne_ID, d.intervenant_ID
+         FROM droits_groupe d
+         JOIN groupe_campagne g ON g.ID = d.groupe_campagne_ID
+        WHERE g.campagne_ID = ?
+       UNION ALL
+       SELECT 'theme', d.theme_groupe_ID, d.intervenant_ID
+         FROM droits_theme d
+         JOIN theme_groupe t ON t.ID = d.theme_groupe_ID
+         JOIN groupe_campagne g ON g.ID = t.groupe_campagne_ID
+        WHERE g.campagne_ID = ?`,
+      [campaignId, campaignId, campaignId, campaignId]
+    );
+    return rows.map((row) => ({
+      level: row.source_level,
+      entityId: Number(row.entity_id),
+      intervenantId: Number(row.intervenant_ID),
     }));
   }
 

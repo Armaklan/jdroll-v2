@@ -12,6 +12,7 @@ Pour une campagne espritjdr donnée (argument `--campaign-id`) :
 | `campagne`                       | `campagne` + `campagne_config`                |
 | `espace_campagne` (+ `espace_section` + `groupe_campagne`) | `sections` (libellés joints par ` > `)  |
 | `theme_groupe`                    | `topics` (libellé du thème seul)             |
+| `droits_espace` / `droits_section` / `droits_groupe` / `droits_theme` | visibilité des topics et lecteurs `can_read` |
 | `post_theme`                    | `posts`                                       |
 | `hj_post` (+ `hj_post_reponse`) | bloc `[private=...]` ajouté au contenu du post principal |
 | `demande_jet`                   | `dicer` + post de jet de dés (carte du site)   |
@@ -51,6 +52,13 @@ Pour une campagne espritjdr donnée (argument `--campaign-id`) :
   auteur), inséré juste après le post lié ; si le post lié était déjà migré, le
   post de jet est ajouté en fin du topic du post lié.
 - Les topics issus de groupes fermés ou archivés sont créés fermés (`is_closed`).
+- **Droits des topics** : le droit défini le plus proche est appliqué, dans
+  l'ordre thème -> groupe -> section -> espace. Si tous les intervenants de la
+  campagne sont autorisés, le topic est public ; sinon il est privé et les
+  utilisateurs jdroll retrouvés pour les intervenants autorisés sont ajoutés à
+  `can_read`. Le MJ propriétaire a déjà accès automatiquement. Sans aucun droit
+  dans la branche, le topic reste public. Un intervenant sans compte jdroll
+  correspondant ne peut pas être ajouté aux lecteurs.
 - **Fiches du générateur** (`generateur_fiche`, option `--fiche-id`) : la fiche
   XML choisie est convertie en fiche codée jdroll et appliquée à la campagne
   migrée (`template_img` = image de fond de la fiche, téléchargée dans `files/`

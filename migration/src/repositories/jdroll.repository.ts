@@ -233,12 +233,30 @@ export class MysqlJdrollTarget implements IJdrollTarget {
 
   async createTopicWithMapping(sourceKey: string, data: NewTopicData): Promise<number> {
     return withTargetTransaction(async (connection) => {
+      const isPrivate = data.isPrivate ?? false;
+      const canReadUserIds = [...new Set(data.canReadUserIds ?? [])].filter((id) => id > 0);
       const [result] = await connection.query(
         `INSERT INTO topics (section_id, title, stickable, is_private, is_closed, ordre)
-         VALUES (?, ?, 0, 0, ?, ?)`,
-        [data.sectionId, data.title, data.isClosed ? 1 : 0, data.ordre]
+         VALUES (?, ?, 0, ?, ?, ?)`,
+        [
+          data.sectionId,
+          data.title,
+          isPrivate ? 1 : 0,
+          data.isClosed ? 1 : 0,
+          data.ordre,
+        ]
       );
       const topicId = (result as mysql.ResultSetHeader).insertId;
+
+      if (isPrivate && canReadUserIds.length > 0) {
+        const values = canReadUserIds.map(() => '(?, ?)').join(', ');
+        const params = canReadUserIds.flatMap((userId) => [userId, topicId]);
+        await connection.query(
+          `INSERT INTO can_read (user_id, topic_id) VALUES ${values}`,
+          params
+        );
+      }
+
       await insertMapping(connection, 'topic', sourceKey, 'topics', topicId);
       return topicId;
     });
@@ -423,6 +441,16 @@ export class MysqlJdrollTarget implements IJdrollTarget {
         );
       }
 
+      await connection.query(
+        `DELETE FROM can_read
+          WHERE topic_id IN (
+            SELECT t.id
+              FROM topics t
+              JOIN sections s ON s.id = t.section_id
+             WHERE s.campagne_id = ?
+          )`,
+        [targetCampaignId]
+      );
       await connection.query(
         `DELETE rp FROM read_post rp
            JOIN topics t ON t.id = rp.topic_id

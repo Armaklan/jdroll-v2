@@ -4,6 +4,7 @@ import {
   buildSectionPlans,
   buildTopicPlans,
 } from '../mappers/forum-structure.mapper.js';
+import { resolveTopicAccess } from '../mappers/topic-access.mapper.js';
 import { mapCampaign, mapIntervenant } from '../mappers/espritjdr.mapper.js';
 import { buildHjPrivateBlock } from '../mappers/hj.mapper.js';
 import { buildDicePostContent, mapDiceRequest } from '../mappers/dice.mapper.js';
@@ -72,17 +73,27 @@ export class MigrateCampaignUseCase {
 
     const ownerUserId = await this.ensureOwnerUser();
 
-    const [espaces, sections, groupes, themes, intervenants, mjIntervenants, diceRequests, habillage] =
-      await Promise.all([
-        this.source.getEspaces(campaignId),
-        this.source.getSections(campaignId),
-        this.source.getGroupes(campaignId),
-        this.source.getThemes(campaignId),
-        this.source.getIntervenantsByCampaign(campaignId),
-        this.source.getMjIntervenantsByCampaign(campaignId),
-        this.source.getDiceRequestsByCampaign(campaignId),
-        this.source.getHabillageByCampaign(campaignId),
-      ]);
+    const [
+      espaces,
+      sections,
+      groupes,
+      themes,
+      intervenants,
+      mjIntervenants,
+      diceRequests,
+      habillage,
+      accessRights,
+    ] = await Promise.all([
+      this.source.getEspaces(campaignId),
+      this.source.getSections(campaignId),
+      this.source.getGroupes(campaignId),
+      this.source.getThemes(campaignId),
+      this.source.getIntervenantsByCampaign(campaignId),
+      this.source.getMjIntervenantsByCampaign(campaignId),
+      this.source.getDiceRequestsByCampaign(campaignId),
+      this.source.getHabillageByCampaign(campaignId),
+      this.source.getAccessRights(campaignId),
+    ]);
 
     const sectionPlans = buildSectionPlans(espaces, sections, groupes, themes);
     const topicPlans = buildTopicPlans(sectionPlans, groupes, themes);
@@ -120,6 +131,21 @@ export class MigrateCampaignUseCase {
 
     const { pnjIds, createdPnjs, images: pnjImages, participants, userIdsByIntervenant } =
       await this.importPnjs(intervenants, targetCampaignId, mjUserId);
+
+    const mjUserIdsByIntervenant = await this.buildMjUserIdsByIntervenant(mjIntervenants);
+    const accessUserIdsByIntervenant = new Map(mjUserIdsByIntervenant);
+    for (const [intervenantId, userId] of userIdsByIntervenant) {
+      accessUserIdsByIntervenant.set(intervenantId, userId);
+    }
+    const accessContext = {
+      themes,
+      groupes,
+      sections,
+      rights: accessRights,
+      campaignIntervenantIds: [...intervenants, ...mjIntervenants].map(
+        (intervenant) => intervenant.id
+      ),
+    };
 
     const sectionIds = new Map<string, number>();
     for (const sectionPlan of sectionPlans) {
@@ -168,6 +194,16 @@ export class MigrateCampaignUseCase {
     const postDatesById = new Map<number, string>();
 
     for (const topicPlan of topicPlans) {
+      const access = resolveTopicAccess(topicPlan.themeId, accessContext);
+      const canReadUserIds = access.isPrivate
+        ? [...new Set(
+            access.allowedIntervenantIds
+              .map((intervenantId) => accessUserIdsByIntervenant.get(intervenantId))
+              .filter((userId): userId is number =>
+                userId !== undefined && userId !== mjUserId
+              )
+          )]
+        : [];
       let topicId = await this.target.getMigrationTargetId('topic', topicPlan.key);
       if (topicId === null) {
         topicId = await this.target.createTopicWithMapping(topicPlan.key, {
@@ -175,6 +211,8 @@ export class MigrateCampaignUseCase {
           title: topicPlan.title,
           isClosed: topicPlan.isClosed,
           ordre: topicPlan.ordre,
+          isPrivate: access.isPrivate,
+          canReadUserIds,
         });
       }
 
@@ -280,7 +318,6 @@ export class MigrateCampaignUseCase {
 
     // Une ligne dicer par demande de jet : attribuée au joueur jdroll de
     // l'intervenant destinataire du jet, sinon à l'utilisateur technique.
-    const mjUserIdsByIntervenant = await this.buildMjUserIdsByIntervenant(mjIntervenants);
     const diceRolls: NewDiceRollData[] = diceRequests
       .filter((request) => !migratedDiceRollKeys.has(`demande_jet:${request.id}`))
       .map((request) =>

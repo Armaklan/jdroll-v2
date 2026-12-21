@@ -51,6 +51,15 @@ export interface SourceTheme {
   ordre: number;
 }
 
+export type SourceAccessLevel = 'espace' | 'section' | 'groupe' | 'theme';
+
+/** Un intervenant autorisé sur un élément de l'arborescence source. */
+export interface SourceAccessRight {
+  level: SourceAccessLevel;
+  entityId: number;
+  intervenantId: number;
+}
+
 export interface SourceIntervenant {
   id: number;
   nom: string;
@@ -146,6 +155,9 @@ export interface NewTopicData {
   title: string;
   isClosed: boolean;
   ordre: number;
+  isPrivate: boolean;
+  /** Utilisateurs jdroll autorisés, hors MJ propriétaire qui a accès automatiquement. */
+  canReadUserIds: number[];
 }
 
 export interface NewPnjData {
