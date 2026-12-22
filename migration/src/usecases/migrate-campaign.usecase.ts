@@ -5,7 +5,7 @@ import {
   buildTopicPlans,
 } from '../mappers/forum-structure.mapper.js';
 import { resolveTopicAccess } from '../mappers/topic-access.mapper.js';
-import { mapCampaign, mapIntervenant } from '../mappers/espritjdr.mapper.js';
+import { mapCampaign, mapIntervenant, decodeHtmlEntities } from '../mappers/espritjdr.mapper.js';
 import { buildHjPrivateBlock } from '../mappers/hj.mapper.js';
 import { buildDicePostContent, mapDiceRequest } from '../mappers/dice.mapper.js';
 import { mapFicheToSheetTemplate, serializeSheetFields } from '../mappers/sheet.mapper.js';
@@ -152,6 +152,18 @@ export class MigrateCampaignUseCase {
       ),
     };
 
+    // Noms cibles pour les balises [private=...] : nom du personnage pour les
+    // intervenants importés en PNJ, pseudo utilisateur pour les MJ/CREA.
+    const intervenantTargetNames = new Map<number, string>();
+    for (const intervenant of intervenants) {
+      intervenantTargetNames.set(intervenant.id, decodeHtmlEntities(intervenant.nom));
+    }
+    for (const mj of mjIntervenants) {
+      if (mj.utilisateurPseudo) {
+        intervenantTargetNames.set(mj.id, mj.utilisateurPseudo);
+      }
+    }
+
     const sectionIds = new Map<string, number>();
     for (const sectionPlan of sectionPlans) {
       const existingSectionId = await this.target.getMigrationTargetId('section', sectionPlan.key);
@@ -251,7 +263,9 @@ export class MigrateCampaignUseCase {
 
       if (postsToMigrate.length > 0) {
         // HJ rattachés aux posts du thème : fusionnés dans le post principal
-        // au sein d'un bloc [private=nom de l'intervenant]
+        // au sein d'un bloc [private=destinataires].
+        // Destinataires : ceux de hj_post_destinataire s'ils existent, sinon
+        // l'auteur du HJ + tous les intervenants ayant accès au topic.
         const hjPostsByPostId = new Map<number, SourceHjPost[]>();
         for (const hjPost of await this.source.getHjPostsByTheme(topicPlan.themeId)) {
           const list = hjPostsByPostId.get(hjPost.postThemeId) ?? [];
@@ -262,7 +276,30 @@ export class MigrateCampaignUseCase {
         const migratedPosts = await Promise.all(
           postsToMigrate.map(async (post) => {
             const postHjPosts = hjPostsByPostId.get(post.id) ?? [];
-            const hjBlocks = postHjPosts.map((hjPost) => buildHjPrivateBlock(hjPost)).join('\n');
+            const hjBlocks = postHjPosts
+              .map((hjPost) => {
+                const authorName = decodeHtmlEntities(hjPost.intervenantFromNom || '');
+                let targets: string[];
+                if (hjPost.destinataireIds.length > 0) {
+                  // Destinataires explicites : auteur + destinataires déclarés
+                  targets = [
+                    authorName,
+                    ...hjPost.destinataireIds
+                      .map((id) => intervenantTargetNames.get(id))
+                      .filter((name): name is string => name !== undefined),
+                  ];
+                } else {
+                  // Pas de destinataire déclarée : auteur + accès topic
+                  targets = [
+                    authorName,
+                    ...access.allowedIntervenantIds
+                      .map((id) => intervenantTargetNames.get(id))
+                      .filter((name): name is string => name !== undefined),
+                  ];
+                }
+                return buildHjPrivateBlock(hjPost, [...new Set(targets)]);
+              })
+              .join('\n');
             const content = hjBlocks === '' ? post.contenu : `${post.contenu}\n${hjBlocks}`;
             hjPosts += postHjPosts.length;
             const migrated = await this.migrateContentImages(targetCampaignId, content);

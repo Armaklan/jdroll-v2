@@ -107,6 +107,11 @@ interface HjPostResponseRow {
   date_creation: string;
 }
 
+interface HjPostDestinataireRow {
+  hj_post_ID: number;
+  intervenant_to: number;
+}
+
 interface DiceRequestRow {
   ID: number;
   intervenant_from: number;
@@ -389,6 +394,22 @@ export class MysqlEspritJdrSource implements IEspritJdrSource {
       responsesByHjPostId.set(row.hj_post_ID, list);
     }
 
+    const destinataires = await query<HjPostDestinataireRow>(
+      `SELECT d.hj_post_ID, d.intervenant_to
+         FROM hj_post_destinataire d
+         JOIN hj_post hj ON hj.ID = d.hj_post_ID
+         JOIN post_theme p ON p.ID = hj.post_theme_ID
+        WHERE p.theme_groupe_ID = ?`,
+      [themeId]
+    );
+
+    const destinatairesByHjPostId = new Map<number, number[]>();
+    for (const row of destinataires) {
+      const list = destinatairesByHjPostId.get(row.hj_post_ID) ?? [];
+      list.push(Number(row.intervenant_to));
+      destinatairesByHjPostId.set(row.hj_post_ID, list);
+    }
+
     return posts.map((row) => ({
       id: row.ID,
       postThemeId: row.post_theme_ID,
@@ -397,6 +418,7 @@ export class MysqlEspritJdrSource implements IEspritJdrSource {
       contenu: row.contenu,
       dateCreation: row.date_creation,
       reponses: responsesByHjPostId.get(row.ID) ?? [],
+      destinataireIds: destinatairesByHjPostId.get(row.ID) ?? [],
     }));
   }
 

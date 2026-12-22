@@ -188,6 +188,7 @@ const HJ_POSTS: Record<number, SourceHjPost[]> = {
           dateCreation: '2022-05-26 20:00:00',
         },
       ],
+      destinataireIds: [],
     },
     {
       id: 11,
@@ -197,6 +198,7 @@ const HJ_POSTS: Record<number, SourceHjPost[]> = {
       contenu: 'Question sans r&eacute;ponse',
       dateCreation: '2022-05-26 21:00:00',
       reponses: [],
+      destinataireIds: [],
     },
   ],
 };
@@ -209,6 +211,7 @@ class InMemorySource implements IEspritJdrSource {
   fiche: SourceFiche | null = null;
   habillage: SourceHabillage | null = HABILLAGE;
   accessRights: SourceAccessRight[] = [];
+  hjPosts: Record<number, SourceHjPost[]> = HJ_POSTS;
 
   async getFiche(ficheId: number): Promise<SourceFiche | null> {
     return this.fiche && this.fiche.id === ficheId ? this.fiche : null;
@@ -255,7 +258,7 @@ class InMemorySource implements IEspritJdrSource {
   }
 
   async getHjPostsByTheme(themeId: number): Promise<SourceHjPost[]> {
-    return HJ_POSTS[themeId] ?? [];
+    return this.hjPosts[themeId] ?? [];
   }
 
   async getPostIdsByCampaign(): Promise<number[]> {
@@ -571,20 +574,20 @@ test('migrate une campagne complète : utilisateur technique, campagne, sections
     '<p>Bonjour</p>'
   );
   // HJ : le post principal reçoit le HJ et ses réponses dans un bloc
-  // [private=nom de l'intervenant auteur du HJ]
+  // [private=auteur + intervenants ayant accès au topic]
   assert.equal(
     target.createdPosts[1].post.content,
     `<p>Post 1</p><p><img src="${inlineTarget(INLINE_SCENE_URL)}"></p>\n` +
-      '[private=Héraïs Abayancehill]\n' +
-      '<p>Question HJ sur la sc&egrave;ne</p>\n' +
+      '[private=Héraïs Abayancehill,Jeremy Elgmoore,Arkeos]\n' +
+      '<p><strong>Héraïs Abayancehill :</strong> Question HJ sur la sc&egrave;ne</p>\n' +
       '<p><strong>Maitre du Jeu :</strong> R&eacute;ponse du MJ</p>\n' +
       '[/private]'
   );
   assert.equal(
     target.createdPosts[3].post.content,
     `<p>Post 2 <img src="${INLINE_FOREIGN_URL}"></p>\n` +
-      '[private=Jeremy Elgmoore]\n' +
-      'Question sans r&eacute;ponse\n' +
+      '[private=Jeremy Elgmoore,Héraïs Abayancehill,Arkeos]\n' +
+      '<p><strong>Jeremy Elgmoore :</strong> Question sans r&eacute;ponse</p>\n' +
       '[/private]'
   );
   assert.equal(target.createdPosts[1].post.createDate, '2022-05-26 19:26:21');
@@ -860,8 +863,8 @@ test('laisse les liens d\'origine si le téléchargement des images échoue', as
   assert.equal(
     target.createdPosts[1].post.content,
     `<p>Post 1</p><p><img src="${INLINE_SCENE_URL}"></p>\n` +
-      '[private=Héraïs Abayancehill]\n' +
-      '<p>Question HJ sur la sc&egrave;ne</p>\n' +
+      '[private=Héraïs Abayancehill,Jeremy Elgmoore,Arkeos]\n' +
+      '<p><strong>Héraïs Abayancehill :</strong> Question HJ sur la sc&egrave;ne</p>\n' +
       '<p><strong>Maitre du Jeu :</strong> R&eacute;ponse du MJ</p>\n' +
       '[/private]'
   );
@@ -1052,8 +1055,8 @@ test('--noimg : aucun téléchargement, les liens d\'origine des images sont con
   assert.equal(
     target.createdPosts[1].post.content,
     `<p>Post 1</p><p><img src="${INLINE_SCENE_URL}"></p>\n` +
-      '[private=Héraïs Abayancehill]\n' +
-      '<p>Question HJ sur la sc&egrave;ne</p>\n' +
+      '[private=Héraïs Abayancehill,Jeremy Elgmoore,Arkeos]\n' +
+      '<p><strong>Héraïs Abayancehill :</strong> Question HJ sur la sc&egrave;ne</p>\n' +
       '<p><strong>Maitre du Jeu :</strong> R&eacute;ponse du MJ</p>\n' +
       '[/private]'
   );
@@ -1220,4 +1223,37 @@ test('reprise : une fiche déjà appliquée n\'est pas reappliquée', async () =
 
   assert.equal(target.appliedSheets.length, 0);
   assert.equal(report.sheet, null);
+});
+
+test('HJ avec destinataires explicites dans hj_post_destinataire : seuls l\'auteur et les destinataires sont ciblés', async () => {
+  const source = new InMemorySource();
+  // HJ post 10 : auteur 50 (Héraïs), destinataire explicite 68 (Jeremy)
+  source.hjPosts = {
+    59030: [
+      {
+        id: 10,
+        postThemeId: 2,
+        intervenantFromId: 50,
+        intervenantFromNom: 'H&eacute;ra&iuml;s Abayancehill',
+        contenu: '<p>Question HJ privee</p>',
+        dateCreation: '2022-05-26 19:30:00',
+        reponses: [],
+        destinataireIds: [68],
+      },
+    ],
+  };
+  const target = new InMemoryTarget();
+  const useCase = buildUseCase(source, target);
+
+  await useCase.execute(1356);
+
+  // Le bloc private ne cible que l'auteur (Héraïs) et le destinataire explicite (Jeremy),
+  // pas tous les intervenants de la campagne.
+  const post = target.createdPosts.find((p: any) => p.post.content.includes('[private='));
+  assert.ok(post, 'Un post avec un bloc private doit exister');
+  assert.ok(
+    post.post.content.includes('[private=Héraïs Abayancehill,Jeremy Elgmoore]'),
+    `Contenu attendu avec cibles limitées, obtenu : ${post.post.content}`
+  );
+  assert.ok(!post.post.content.includes('Arkeos'), 'Le MJ ne doit pas être cible sans destinataire explicite');
 });

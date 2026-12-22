@@ -107,6 +107,8 @@ export interface SourceHjPost {
   contenu: string;
   dateCreation: string;
   reponses: SourceHjPostResponse[];
+  /** Intervenants destinataires explicites (table hj_post_destinataire). Vide = auteur + accès topic. */
+  destinataireIds: number[];
 }
 
 /**
