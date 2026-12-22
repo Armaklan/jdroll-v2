@@ -57,15 +57,17 @@ Pour une campagne espritjdr donnée (argument `--campaign-id`) :
   post de jet est ajouté en fin du topic du post lié.
 - Les topics issus de groupes fermés ou archivés sont créés fermés (`is_closed`).
 - **Droits des topics** : `espace_campagne.acces_restreint` définit le caractère
-  de l'espace (`0` = public, `1` = privé). Les droits thème -> groupe -> section
-  peuvent restreindre l'accès, mais ne peuvent pas élargir celui d'un espace
-  privé. Les droits propres à un espace public sont ignorés. Sans droit sur un
-  espace privé, seuls les intervenants MJ (CREA et MJ assistants) sont autorisés ;
-  les éléments rattachés héritent de cette limite. Les utilisateurs jdroll
-  retrouvés pour les intervenants autorisés sont ajoutés à `can_read`. Le MJ
-  propriétaire a déjà accès automatiquement. Sans espace restreint ni droit
-  enfant, le topic reste public. Un intervenant sans compte jdroll correspondant
-  ne peut pas être ajouté aux lecteurs.
+  de l'espace (`0` = public, `1` = privé). Pour un espace privé, le droit défini
+  le plus proche est appliqué dans l'ordre thème -> groupe -> section -> espace,
+  sans intersection avec les droits des parents : un descendant peut donc étendre
+  les utilisateurs autorisés, sans rendre le topic public. Les droits propres à
+  un espace public sont ignorés ; les droits thème -> groupe -> section peuvent
+  toujours restreindre ses topics. Sans aucun droit dans la branche d'un espace
+  privé, seuls les intervenants MJ (CREA et MJ assistants) sont autorisés. Les
+  utilisateurs jdroll retrouvés pour les intervenants autorisés sont ajoutés à
+  `can_read`. Le MJ propriétaire a déjà accès automatiquement. Sans espace
+  restreint ni droit enfant, le topic reste public. Un intervenant sans compte
+  jdroll correspondant ne peut pas être ajouté aux lecteurs.
 - **Fiches du générateur** (`generateur_fiche`, option `--fiche-id`) : la fiche
   XML choisie est convertie en fiche codée jdroll et appliquée à la campagne
   migrée (`template_img` = image de fond de la fiche, téléchargée dans `files/`
