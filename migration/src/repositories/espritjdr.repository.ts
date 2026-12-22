@@ -48,6 +48,7 @@ interface EspaceRow {
   campagne_ID: number;
   libelle: string;
   type: number;
+  acces_restreint: number;
   ordre: number;
 }
 
@@ -180,7 +181,7 @@ export class MysqlEspritJdrSource implements IEspritJdrSource {
 
   async getEspaces(campaignId: number): Promise<SourceEspace[]> {
     const rows = await query<EspaceRow>(
-      `SELECT ID, campagne_ID, libelle, type, ordre
+      `SELECT ID, campagne_ID, libelle, type, acces_restreint, ordre
          FROM espace_campagne
         WHERE campagne_ID = ?
         ORDER BY ordre, ID`,
@@ -191,6 +192,7 @@ export class MysqlEspritJdrSource implements IEspritJdrSource {
       campagneId: row.campagne_ID,
       libelle: row.libelle,
       type: row.type,
+      accesRestreint: Boolean(row.acces_restreint),
       ordre: row.ordre,
     }));
   }

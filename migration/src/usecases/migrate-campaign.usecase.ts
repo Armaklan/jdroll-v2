@@ -146,10 +146,12 @@ export class MigrateCampaignUseCase {
       themes,
       groupes,
       sections,
+      espaces,
       rights: accessRights,
       campaignIntervenantIds: [...intervenants, ...mjIntervenants].map(
         (intervenant) => intervenant.id
       ),
+      mjIntervenantIds: mjIntervenants.map((intervenant) => intervenant.id),
     };
 
     // Noms cibles pour les balises [private=...] : nom du personnage pour les
