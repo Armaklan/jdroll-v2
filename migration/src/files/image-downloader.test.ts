@@ -99,3 +99,45 @@ test('replaceInlineImageUrls gère les quotes simples et les urls hors espritjdr
   const replacements = new Map([['http://a.example/1.png', '/files/1/img-a.png']]);
   assert.equal(replaceInlineImageUrls(html, replacements), `<img src='/files/1/img-a.png'>`);
 });
+
+test('extractInlineImageUrls gère une apostrophe droite (U+0027) dans une url entre guillemets doubles', () => {
+  const html = '<img src="http://www.espritjdr.net/Upload/Capture_d\'écran_2026.png" alt="">';
+  assert.deepEqual(extractInlineImageUrls(html), [
+    'http://www.espritjdr.net/Upload/Capture_d\'écran_2026.png',
+  ]);
+});
+
+test('extractInlineImageUrls gère une apostrophe typographique (U+2019) dans une url', () => {
+  const html = '<img src="http://www.espritjdr.net/Upload/Capture_d\u2019écran_2026.png" alt="">';
+  assert.deepEqual(extractInlineImageUrls(html), [
+    'http://www.espritjdr.net/Upload/Capture_d\u2019écran_2026.png',
+  ]);
+});
+
+test('extractInlineImageUrls gère un guillemet double dans une url entre quotes simples', () => {
+  const html = `<img src='http://a.example/guard"rails.png'>`;
+  assert.deepEqual(extractInlineImageUrls(html), ['http://a.example/guard"rails.png']);
+});
+
+test('extractInlineImageUrls avec apostrophe ne déborde pas sur les attributs suivants', () => {
+  const html = '<img src="http://a.example/Capture_d\'ecran.png" alt="photo" width="500">';
+  const urls = extractInlineImageUrls(html);
+  assert.deepEqual(urls, ['http://a.example/Capture_d\'ecran.png']);
+});
+
+test('replaceInlineImageUrls remplace une url contenant une apostrophe droite', () => {
+  const html = '<img src="http://a.example/Capture_d\'ecran.png" alt="photo">';
+  const replacements = new Map([["http://a.example/Capture_d'ecran.png", '/files/1/img-a.png']]);
+  assert.equal(
+    replaceInlineImageUrls(html, replacements),
+    '<img src="/files/1/img-a.png" alt="photo">'
+  );
+});
+
+test('extractInlineImageUrls ne fusionne pas deux balises img adjacentes', () => {
+  const html = '<img src="http://a.example/1.png"><img src="http://a.example/2.png">';
+  assert.deepEqual(extractInlineImageUrls(html), [
+    'http://a.example/1.png',
+    'http://a.example/2.png',
+  ]);
+});

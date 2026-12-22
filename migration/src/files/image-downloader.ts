@@ -6,7 +6,10 @@ import { config } from '../config/env.js';
 const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.avif'];
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
-const IMG_SRC_PATTERN = /(<img\b[^>]*?\bsrc\s*=\s*)(["'])([^"']*)\2/gi;
+// Le groupe url utilise [^>]*? (et non [^"']*) pour accepter les apostrophes
+// et guillemets dans les URLs. Le backreference \2 garantit que le quote
+// fermant est identique au quote ouvrant ; le non-greedy s'arrête au premier.
+const IMG_SRC_PATTERN = /(<img\b[^>]*?\bsrc\s*=\s*)(["'])([^>]*?)\2/gi;
 
 export interface IImageDownloader {
   /**
