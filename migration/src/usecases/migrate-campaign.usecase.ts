@@ -133,6 +133,11 @@ export class MigrateCampaignUseCase {
       await this.importPnjs(intervenants, targetCampaignId, mjUserId);
 
     const mjUserIdsByIntervenant = await this.buildMjUserIdsByIntervenant(mjIntervenants);
+    const creaIntervenantIds = new Set(
+      mjIntervenants
+        .filter((intervenant) => intervenant.typeIntervenantId === 1)
+        .map((intervenant) => intervenant.id)
+    );
     const accessUserIdsByIntervenant = new Map(mjUserIdsByIntervenant);
     for (const [intervenantId, userId] of userIdsByIntervenant) {
       accessUserIdsByIntervenant.set(intervenantId, userId);
@@ -264,9 +269,10 @@ export class MigrateCampaignUseCase {
             postImages += migrated.images;
             return {
               sourceId: post.id,
-              // Auteur : utilisateur jdroll rattaché à l'intervenant du post,
-              // sinon l'utilisateur technique.
-              userId: userIdsByIntervenant.get(post.intervenantId) ?? ownerUserId,
+              // Auteur : utilisateur rattaché à l'intervenant, MJ identifié
+              // pour un post du CREA, sinon l'utilisateur technique.
+              userId: userIdsByIntervenant.get(post.intervenantId)
+                ?? (creaIntervenantIds.has(post.intervenantId) ? mjUserId : ownerUserId),
               persoId: pnjIds.get(post.intervenantId) ?? null,
               content: migrated.content,
               createDate: post.dateCreation,

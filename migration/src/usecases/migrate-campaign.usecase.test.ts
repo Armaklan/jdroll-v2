@@ -927,6 +927,20 @@ test('un post d\'un intervenant rattaché à un utilisateur jdroll connu est att
   );
 });
 
+test('un post du CREA est attribué au MJ identifié de la campagne', async () => {
+  const source = new InMemorySource();
+  const target = new InMemoryTarget();
+  target.knownUsers = { Arkeos: 600 };
+
+  const report = await buildUseCase(source, target).execute(1356);
+
+  assert.equal(report.mjUserId, 600);
+  const creaPost = target.createdPosts.find((p: any) => p.post.mappingKey === 'post:3');
+  assert.ok(creaPost);
+  assert.equal(creaPost.post.userId, 600);
+  assert.equal(creaPost.post.persoId, null);
+});
+
 test('le MJ identifié via le CREA n\'est pas inséré participant, même s\'il a des personnages', async () => {
   const source = new InMemorySource();
   // PNJ supplémentaire lié à l'utilisateur du CREA (pseudo 'Arkeos')
