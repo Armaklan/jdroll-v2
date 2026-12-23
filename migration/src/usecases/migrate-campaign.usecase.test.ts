@@ -46,9 +46,15 @@ const CAMPAIGN: SourceCampaign = {
 };
 
 const ESPACES: SourceEspace[] = [
-  { id: 4652, campagneId: 1356, libelle: 'Discussions libres', type: 2, ordre: 4652 },
-  { id: 4653, campagneId: 1356, libelle: 'Contexte et R&egrave;gles', type: 3, ordre: 4653 },
+  { id: 4652, campagneId: 1356, libelle: 'Discussions libres', type: 2, accesRestreint: false, ordre: 4652 },
+  { id: 4653, campagneId: 1356, libelle: 'Contexte et R&egrave;gles', type: 3, accesRestreint: false, ordre: 4653 },
 ];
+
+function restreindreEspace(espaceId: number): SourceEspace[] {
+  return ESPACES.map((espace) =>
+    espace.id === espaceId ? { ...espace, accesRestreint: true } : espace
+  );
+}
 
 const SECTIONS: SourceSection[] = [
   { id: 10746, espaceId: 4653, libelle: 'Secondaire', ordre: 1 },
@@ -205,6 +211,7 @@ const HJ_POSTS: Record<number, SourceHjPost[]> = {
 
 class InMemorySource implements IEspritJdrSource {
   campaign: SourceCampaign | null = CAMPAIGN;
+  espaces: SourceEspace[] = ESPACES;
   intervenants: SourceIntervenant[] = INTERVENANTS;
   mjIntervenants: SourceMjIntervenant[] = MJ_INTERVENANTS;
   diceRequests: SourceDiceRequest[] = DICE_REQUESTS;
@@ -230,7 +237,7 @@ class InMemorySource implements IEspritJdrSource {
   }
 
   async getEspaces(): Promise<SourceEspace[]> {
-    return ESPACES;
+    return this.espaces;
   }
 
   async getSections(): Promise<SourceSection[]> {
@@ -658,14 +665,15 @@ test('migrate une campagne complète : utilisateur technique, campagne, sections
   });
 });
 
-test('applique les droits des topics : public si tous ont accès, privé avec les joueurs autorisés sinon', async () => {
+test('applique le flag public et les droits des topics dans un espace privé', async () => {
   const source = new InMemorySource();
+  source.espaces = restreindreEspace(4653);
   source.accessRights = [
-    // Le topic 59028 hérite de l'espace 4652 : les trois intervenants y ont accès.
+    // L'espace 4652 est public (flag 0), même avec des droits sur sa branche.
     { level: 'espace', entityId: 4652, intervenantId: 50 },
     { level: 'espace', entityId: 4652, intervenantId: 68 },
     { level: 'espace', entityId: 4652, intervenantId: 43 },
-    // La section autoriserait tout le monde, mais le droit du thème 59030 est plus proche.
+    // Dans l'espace 4653 restreint, le droit du thème 59030 est plus proche que celui de la section.
     { level: 'section', entityId: 10746, intervenantId: 50 },
     { level: 'section', entityId: 10746, intervenantId: 68 },
     { level: 'section', entityId: 10746, intervenantId: 43 },
@@ -688,6 +696,7 @@ test('applique les droits des topics : public si tous ont accès, privé avec le
 
 test('hérite du droit de section et ignore les utilisateurs jdroll inconnus', async () => {
   const source = new InMemorySource();
+  source.espaces = restreindreEspace(4653);
   source.accessRights = [
     { level: 'section', entityId: 10746, intervenantId: 50 },
     { level: 'section', entityId: 10746, intervenantId: 68 },
@@ -701,6 +710,19 @@ test('hérite du droit de section et ignore les utilisateurs jdroll inconnus', a
   assert.equal(privateTopic.data.isPrivate, true);
   // Quincey (68) n'a pas de compte jdroll connu : il ne peut pas être inscrit dans can_read.
   assert.deepEqual(privateTopic.data.canReadUserIds, [500]);
+});
+
+test('acces_restreint à 1 sans destinataire crée un topic privé sans lecteur associé', async () => {
+  const source = new InMemorySource();
+  source.espaces = restreindreEspace(4653);
+  const target = new InMemoryTarget();
+  target.knownUsers = { Armaklan: 500, Quincey: 501, Arkeos: 600 };
+
+  await buildUseCase(source, target).execute(1356);
+
+  const restrictedTopic = target.createdTopics.find((t: any) => t.sourceKey === 'theme:59030');
+  assert.equal(restrictedTopic.data.isPrivate, true);
+  assert.deepEqual(restrictedTopic.data.canReadUserIds, []);
 });
 
 test('lève CampaignNotFoundError si la campagne source n\'existe pas', async () => {

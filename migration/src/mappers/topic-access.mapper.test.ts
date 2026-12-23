@@ -32,6 +32,25 @@ function context(rights: ReturnType<typeof right>[] = []) {
   };
 }
 
+function contextWithEspace(
+  rights: ReturnType<typeof right>[],
+  accesRestreint: boolean
+) {
+  return {
+    ...context(rights),
+    espaces: [
+      {
+        id: 1,
+        campagneId: 1,
+        libelle: 'Espace',
+        type: 1,
+        accesRestreint,
+        ordre: 1,
+      },
+    ],
+  };
+}
+
 test('le droit du thème est prioritaire sur les droits des niveaux parents', () => {
   const result = resolveTopicAccess(100, context([
     right('espace', 1, 1),
@@ -96,4 +115,28 @@ test('les droits d’une autre branche ne sont pas hérités', () => {
   ]));
 
   assert.deepEqual(result, { isPrivate: false, allowedIntervenantIds: [1, 2, 3] });
+});
+
+test('acces_restreint à 0 rend le topic public même si un droit restreint sa branche', () => {
+  const result = resolveTopicAccess(100, contextWithEspace([
+    right('theme', 100, 2),
+  ], false));
+
+  assert.deepEqual(result, { isPrivate: false, allowedIntervenantIds: [1, 2, 3] });
+});
+
+test('acces_restreint à 1 reste privé même si tous les intervenants sont destinataires', () => {
+  const result = resolveTopicAccess(100, contextWithEspace([
+    right('theme', 100, 1),
+    right('theme', 100, 2),
+    right('theme', 100, 3),
+  ], true));
+
+  assert.deepEqual(result, { isPrivate: true, allowedIntervenantIds: [1, 2, 3] });
+});
+
+test('acces_restreint à 1 sans destinataire est privé sans lecteur associé', () => {
+  const result = resolveTopicAccess(100, contextWithEspace([], true));
+
+  assert.deepEqual(result, { isPrivate: true, allowedIntervenantIds: [] });
 });

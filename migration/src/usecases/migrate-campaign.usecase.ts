@@ -146,6 +146,7 @@ export class MigrateCampaignUseCase {
       themes,
       groupes,
       sections,
+      espaces,
       rights: accessRights,
       campaignIntervenantIds: [...intervenants, ...mjIntervenants].map(
         (intervenant) => intervenant.id
