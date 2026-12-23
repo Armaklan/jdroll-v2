@@ -137,27 +137,14 @@ test('acces_restreint à 0 prime sur les droits partiels de l’espace', () => {
   assert.deepEqual(result, { isPrivate: false, allowedIntervenantIds: [1, 2, 3] });
 });
 
-test('les droits descendants étendent l’accès d’un espace restreint sans le rendre public', () => {
+test('les droits rattachés ne peuvent pas rendre public un espace restreint vide', () => {
   const result = resolveTopicAccess(100, contextWithRestrictedEspace([
     right('theme', 100, 1),
     right('theme', 100, 2),
     right('theme', 100, 3),
   ]));
 
-  assert.deepEqual(result, { isPrivate: true, allowedIntervenantIds: [1, 2, 3] });
-});
-
-test('le droit descendant le plus proche remplace les droits des parents restreints', () => {
-  const result = resolveTopicAccess(100, contextWithRestrictedEspace([
-    right('espace', 1, 1),
-    right('section', 20, 1),
-    right('groupe', 10, 1),
-    right('groupe', 10, 2),
-    right('theme', 100, 2),
-    right('theme', 100, 3),
-  ]));
-
-  assert.deepEqual(result, { isPrivate: true, allowedIntervenantIds: [2, 3] });
+  assert.deepEqual(result, { isPrivate: true, allowedIntervenantIds: [1] });
 });
 
 test('acces_restreint à 1 garde le caractère privé même si tous les intervenants ont un droit', () => {

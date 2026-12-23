@@ -704,13 +704,13 @@ test('hérite du droit de section et ignore les utilisateurs jdroll inconnus', a
   assert.deepEqual(privateTopic.data.canReadUserIds, [500]);
 });
 
-test('applique acces_restreint puis le droit descendant le plus proche', async () => {
+test('applique acces_restreint aux topics et conserve le MJ seul sans droit d’espace', async () => {
   const source = new InMemorySource();
   source.espaces = ESPACES.map((espace) =>
     espace.id === 4653 ? { ...espace, accesRestreint: true } : espace
   );
   source.accessRights = [
-    // Le droit du thème étend l'accès au-delà des MJ sans rendre l'espace public.
+    // Même un droit enfant pour tout le monde ne doit pas rouvrir l'espace privé.
     { level: 'theme', entityId: 59030, intervenantId: 50 },
     { level: 'theme', entityId: 59030, intervenantId: 68 },
     { level: 'theme', entityId: 59030, intervenantId: 43 },
@@ -725,7 +725,7 @@ test('applique acces_restreint puis le droit descendant le plus proche', async (
   assert.equal(publicTopic.data.isPrivate, false);
   assert.equal(restrictedTopic.data.isPrivate, true);
   // Le CREA 43 devient le MJ 600, qui a déjà accès automatiquement.
-  assert.deepEqual(restrictedTopic.data.canReadUserIds, [500, 501]);
+  assert.deepEqual(restrictedTopic.data.canReadUserIds, []);
 });
 
 test('lève CampaignNotFoundError si la campagne source n\'existe pas', async () => {

@@ -32,11 +32,10 @@ function rightKey(level: SourceAccessLevel, entityId: number): string {
 /**
  * Résout les droits d'un topic en remontant son arborescence source.
  * Le premier niveau enfant qui possède au moins un droit est celui qui
- * s'applique : thème, puis groupe, puis section, sans intersection avec les
- * droits des parents. Un espace restreint via `acces_restreint` reste privé,
- * mais ses descendants peuvent étendre les utilisateurs autorisés. Ses propres
- * droits sont le dernier recours ; sans droit dans la branche, seuls les MJ
- * sont autorisés. Les droits propres à un espace public sont ignorés.
+ * s'applique : thème, puis groupe, puis section. L'espace tranche le caractère
+ * public/privé via `acces_restreint` : un espace public ne peut pas être rendu
+ * privé par ses propres droits, et un espace privé plafonne les droits de toute
+ * sa branche. Sans droit sur un espace privé, seuls les MJ sont autorisés.
  */
 export function resolveTopicAccess(
   themeId: number,
@@ -80,7 +79,7 @@ export function resolveTopicAccess(
     ['section', section?.id],
   ];
   // Les droits propres à un espace public sont ignorés : acces_restreint = 0
-  // signifie public. Pour un espace privé, ils sont le droit le plus éloigné.
+  // signifie public. Pour un espace privé, ils servent de plafond à la branche.
   if (!espace || isRestrictedEspace) {
     candidates.push(['espace', espaceId]);
   }
@@ -94,7 +93,11 @@ export function resolveTopicAccess(
       continue;
     }
 
-    const allowedIntervenantIds = campaignIntervenantIds.filter((id) => allowed.has(id));
+    let allowedIntervenantIds = campaignIntervenantIds.filter((id) => allowed.has(id));
+    if (restrictedEspaceAllowedIds !== null) {
+      const parentAllowed = new Set(restrictedEspaceAllowedIds);
+      allowedIntervenantIds = allowedIntervenantIds.filter((id) => parentAllowed.has(id));
+    }
     return {
       isPrivate: restrictedEspaceAllowedIds !== null ||
         allowedIntervenantIds.length !== campaignIntervenantIds.length,
