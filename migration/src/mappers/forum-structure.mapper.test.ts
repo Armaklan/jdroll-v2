@@ -12,7 +12,7 @@ import {
 } from '../types.js';
 
 function espace(id: number, libelle: string, ordre = id): SourceEspace {
-  return { id, campagneId: 1, libelle, type: 1, accesRestreint: false, ordre };
+  return { id, campagneId: 1, libelle, type: 1, ordre };
 }
 
 function section(id: number, espaceId: number, libelle: string, ordre = id): SourceSection {

@@ -23,8 +23,6 @@ export interface SourceEspace {
   campagneId: number;
   libelle: string;
   type: number;
-  /** `acces_restreint` source : 1 = privé, 0 = public. */
-  accesRestreint: boolean;
   ordre: number;
 }
 

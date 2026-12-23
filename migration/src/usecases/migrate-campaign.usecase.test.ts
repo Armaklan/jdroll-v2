@@ -46,8 +46,8 @@ const CAMPAIGN: SourceCampaign = {
 };
 
 const ESPACES: SourceEspace[] = [
-  { id: 4652, campagneId: 1356, libelle: 'Discussions libres', type: 2, accesRestreint: false, ordre: 4652 },
-  { id: 4653, campagneId: 1356, libelle: 'Contexte et R&egrave;gles', type: 3, accesRestreint: false, ordre: 4653 },
+  { id: 4652, campagneId: 1356, libelle: 'Discussions libres', type: 2, ordre: 4652 },
+  { id: 4653, campagneId: 1356, libelle: 'Contexte et R&egrave;gles', type: 3, ordre: 4653 },
 ];
 
 const SECTIONS: SourceSection[] = [
@@ -205,7 +205,6 @@ const HJ_POSTS: Record<number, SourceHjPost[]> = {
 
 class InMemorySource implements IEspritJdrSource {
   campaign: SourceCampaign | null = CAMPAIGN;
-  espaces: SourceEspace[] = ESPACES;
   intervenants: SourceIntervenant[] = INTERVENANTS;
   mjIntervenants: SourceMjIntervenant[] = MJ_INTERVENANTS;
   diceRequests: SourceDiceRequest[] = DICE_REQUESTS;
@@ -231,7 +230,7 @@ class InMemorySource implements IEspritJdrSource {
   }
 
   async getEspaces(): Promise<SourceEspace[]> {
-    return this.espaces;
+    return ESPACES;
   }
 
   async getSections(): Promise<SourceSection[]> {
@@ -702,30 +701,6 @@ test('hérite du droit de section et ignore les utilisateurs jdroll inconnus', a
   assert.equal(privateTopic.data.isPrivate, true);
   // Quincey (68) n'a pas de compte jdroll connu : il ne peut pas être inscrit dans can_read.
   assert.deepEqual(privateTopic.data.canReadUserIds, [500]);
-});
-
-test('applique acces_restreint aux topics et conserve le MJ seul sans droit d’espace', async () => {
-  const source = new InMemorySource();
-  source.espaces = ESPACES.map((espace) =>
-    espace.id === 4653 ? { ...espace, accesRestreint: true } : espace
-  );
-  source.accessRights = [
-    // Même un droit enfant pour tout le monde ne doit pas rouvrir l'espace privé.
-    { level: 'theme', entityId: 59030, intervenantId: 50 },
-    { level: 'theme', entityId: 59030, intervenantId: 68 },
-    { level: 'theme', entityId: 59030, intervenantId: 43 },
-  ];
-  const target = new InMemoryTarget();
-  target.knownUsers = { Armaklan: 500, Quincey: 501, Arkeos: 600 };
-
-  await buildUseCase(source, target).execute(1356);
-
-  const publicTopic = target.createdTopics.find((t: any) => t.sourceKey === 'theme:59028');
-  const restrictedTopic = target.createdTopics.find((t: any) => t.sourceKey === 'theme:59030');
-  assert.equal(publicTopic.data.isPrivate, false);
-  assert.equal(restrictedTopic.data.isPrivate, true);
-  // Le CREA 43 devient le MJ 600, qui a déjà accès automatiquement.
-  assert.deepEqual(restrictedTopic.data.canReadUserIds, []);
 });
 
 test('lève CampaignNotFoundError si la campagne source n\'existe pas', async () => {
