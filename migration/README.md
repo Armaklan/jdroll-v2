@@ -37,8 +37,9 @@ Pour une campagne espritjdr donnée (argument `--campaign-id`) :
   - les intervenants importés (PJ type 3, PNJ type 4) dont le pseudo existe côté
     jdroll : le personnage migré lui est associé (`personnages.user_id`) et il est
     ajouté aux participants de la campagne (validé, `statut = 1`) — sauf s'il est
-    le MJ identifié de la campagne, qui n'est pas participant (le MJ y est par
-    défaut) ; ses personnages et ses posts lui restent néanmoins attribués.
+    le MJ identifié de la campagne : il n'est pas participant et ses personnages
+    restent des PNJ sans utilisateur (`personnages.user_id = NULL`) ; ses posts
+    lui restent néanmoins attribués.
 - Les statuts sont convertis (préparation -> 3, ouverte -> 0, fermée/bloquée -> 2, pause -> 1).
 - Les entités HTML des libellés sont décodées (`R&egrave;gles` -> `Règles`).
 - Les espaces sans contenu (aucun groupe) ne génèrent pas de section jdroll ;

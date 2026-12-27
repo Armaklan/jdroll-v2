@@ -966,7 +966,7 @@ test('un post du CREA est attribué au MJ identifié de la campagne', async () =
   assert.equal(creaPost.post.persoId, null);
 });
 
-test('le MJ identifié via le CREA n\'est pas inséré participant, même s\'il a des personnages', async () => {
+test('les personnages du MJ identifié via le CREA sont créés comme PNJ non liés à un joueur', async () => {
   const source = new InMemorySource();
   // PNJ supplémentaire lié à l'utilisateur du CREA (pseudo 'Arkeos')
   source.intervenants = [
@@ -992,10 +992,11 @@ test('le MJ identifié via le CREA n\'est pas inséré participant, même s\'il 
   // Participant uniquement pour le PJ 'Armaklan' : le MJ n'est pas inséré
   assert.deepEqual(target.participants, [{ campaignId: 1002, userId: 500, statut: 1 }]);
   assert.equal(report.participants, 1);
-  // Mais le personnage du MJ lui reste associé
+  // Le personnage du MJ est bien créé, mais seul celui du joueur lui est associé :
+  // le PNJ du MJ conserve user_id = NULL.
+  assert.ok(target.createdPnjs.some((pnj: any) => pnj.sourceKey === 'intervenant:70'));
   assert.deepEqual(target.attachedPersos, [
     { persoId: 1003, userId: 500 },
-    { persoId: 1005, userId: 600 },
   ]);
 });
 

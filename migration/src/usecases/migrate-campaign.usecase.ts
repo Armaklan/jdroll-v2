@@ -612,11 +612,12 @@ export class MigrateCampaignUseCase {
    * files/ et référencés par des urls jdroll.
    * Si l'intervenant est lié à un utilisateur espritjdr dont le pseudo
    * correspond à un utilisateur jdroll : le personnage migré lui est associé
-   * et il est ajouté aux participants de la campagne (validé), sauf s'il est
-   * déjà le MJ de la campagne (le MJ n'est pas participant).
+   * et il est ajouté aux participants de la campagne (validé). Si cet utilisateur
+   * est déjà le MJ de la campagne, il n'est pas ajouté aux participants et son
+   * personnage reste un PNJ sans utilisateur (personnages.user_id = NULL).
    * Retourne la correspondance intervenant source -> perso cible, le nombre
    * de PNJ créés, d'images téléchargées et d'utilisateurs rattachés, et la
-   * correspondance intervenant source -> utilisateur jdroll rattaché.
+   * correspondance intervenant source -> utilisateur jdroll pour les posts et droits.
    */
   private async importPnjs(
     intervenants: SourceIntervenant[],
@@ -659,8 +660,8 @@ export class MigrateCampaignUseCase {
       if (userId !== null) {
         if (userId !== mjUserId) {
           await this.target.addCampaignParticipant(targetCampaignId, userId, 1);
+          await this.target.attachPersoToUser(persoId, userId);
         }
-        await this.target.attachPersoToUser(persoId, userId);
         userIdsByIntervenant.set(intervenant.id, userId);
       }
     }
