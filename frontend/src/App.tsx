@@ -26,6 +26,9 @@ import { MessagesPage } from './pages/MessagesPage';
 import { MembersPage } from './pages/MembersPage';
 import { AdministrationPage } from './pages/AdministrationPage';
 import { ChatPage } from './pages/ChatPage';
+import { FeedbackListPage } from './pages/FeedbackListPage';
+import { FeedbackFormPage } from './pages/FeedbackFormPage';
+import { FeedbackDetailPage } from './pages/FeedbackDetailPage';
 import { SectionPlaceholderPage } from './pages/SectionPlaceholderPage';
 import {
   HelpCircle,
@@ -243,6 +246,12 @@ export function AppContent() {
           />
           <Route path="/campaigns/:campaignId/cartes" element={protectedElement(<CampaignCartesPage />)} />
           <Route path="/campaigns/:campaignId/carte" element={<Navigate to={`/campaigns/${location.pathname.split('/')[2] || ''}/cartes`} replace />} />
+
+          {/* Feedback : pages réservées aux membres authentifiés */}
+          <Route path="/feedback" element={protectedElement(<FeedbackListPage />)} />
+          <Route path="/feedback/new" element={protectedElement(<FeedbackFormPage mode="create" />)} />
+          <Route path="/feedback/:feedbackId" element={protectedElement(<FeedbackDetailPage />)} />
+          <Route path="/feedback/:feedbackId/edit" element={protectedElement(<FeedbackFormPage mode="edit" />)} />
 
           {/* Forum & Topics : le forum général exige d'être connecté */}
           <Route

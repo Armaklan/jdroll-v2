@@ -117,6 +117,48 @@ describe('dossier des migrations du projet', () => {
     assert.match(statements, /ALTER TABLE `user`\s+ADD COLUMN `notif_chat` int\(1\) NOT NULL DEFAULT '1'/);
     assert.match(statements, /ADD COLUMN `mail_chat` int\(1\) NOT NULL DEFAULT '0'/);
   });
+
+  it('définit la migration 16 (feedback) : statuts, tags rapides et un vote unique par utilisateur/feedback', () => {
+    const migration = loadMigrations().find((m: Migration) => m.id === 16);
+
+    assert.ok(migration, 'la migration 16 doit exister');
+    assert.equal(migration!.name, 'feedback');
+    const statements = migration!.statements.join('\n');
+    assert.match(statements, /ALTER TABLE `feedback`\s+ADD COLUMN `status` enum\('nouveau','planifie','rejete'\) NOT NULL DEFAULT 'nouveau'/);
+    assert.match(statements, /ALTER TABLE `feedback_vote` RENAME COLUMN `id` TO `feedback_id`/);
+    assert.match(statements, /CREATE TABLE IF NOT EXISTS `feedback_tag`/);
+    assert.match(statements, /UNIQUE KEY `UNIQ_FEEDBACK_TAG_NAME` \(`name`\)/);
+    assert.match(statements, /CREATE TABLE IF NOT EXISTS `feedback_tag_assignment`/);
+    assert.match(statements, /PRIMARY KEY \(`feedback_id`,`tag_id`\)/);
+    assert.match(statements, /'Bugs'/);
+    assert.match(statements, /'Fonctionnalité'/);
+    assert.match(statements, /'Petite demande'/);
+  });
+
+  it('définit la migration 17 (feedback_comments) : HTML long et index chronologique des commentaires', () => {
+    const migration = loadMigrations().find((m: Migration) => m.id === 17);
+
+    assert.ok(migration, 'la migration 17 doit exister');
+    assert.equal(migration!.name, 'feedback_comments');
+    const statements = migration!.statements.join('\n');
+    assert.match(statements, /ALTER TABLE `feedback`\s+MODIFY `content` longtext NOT NULL/);
+    assert.match(statements, /ALTER TABLE `feedback_comment`\s+MODIFY `content` longtext NOT NULL/);
+    assert.match(statements, /ALTER TABLE `feedback_comment`\s+ADD KEY `IDX_FEEDBACK_COMMENT_FEEDBACK_DATE` \(`feedback_id`,`create_date`\)/);
+  });
+
+  it('définit la migration 18 (feedback_legacy) : UTF-8 complet et tag Général pour les anciens feedbacks', () => {
+    const migration = loadMigrations().find((m: Migration) => m.id === 18);
+
+    assert.ok(migration, 'la migration 18 doit exister');
+    assert.equal(migration!.name, 'feedback_legacy');
+    const statements = migration!.statements.join('\n');
+    assert.match(statements, /ALTER TABLE `feedback` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci/);
+    assert.match(statements, /ALTER TABLE `feedback_comment` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci/);
+    assert.match(statements, /'Général'/);
+    assert.match(statements, /INSERT IGNORE INTO `feedback_tag_assignment`/);
+    assert.match(statements, /LEFT JOIN `feedback_tag_assignment` a ON a.feedback_id = f.id/);
+    assert.match(statements, /WHERE a.feedback_id IS NULL/);
+  });
 });
 
 describe('runMigrations', () => {

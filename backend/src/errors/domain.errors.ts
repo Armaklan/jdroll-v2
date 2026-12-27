@@ -83,6 +83,18 @@ export class AnnonceNotFoundError extends DomainError {
   }
 }
 
+export class FeedbackNotFoundError extends DomainError {
+  constructor(message = 'Feedback introuvable') {
+    super(message);
+  }
+}
+
+export class FeedbackAlreadyVotedError extends DomainError {
+  constructor(message = 'Vous avez déjà voté pour ce feedback') {
+    super(message);
+  }
+}
+
 export class AbsenceNotFoundError extends DomainError {
   constructor(message = 'Absence introuvable') {
     super(message);

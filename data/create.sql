@@ -234,12 +234,13 @@ CREATE TABLE `draft` (
 CREATE TABLE `feedback` (
                             `id` int(10) UNSIGNED NOT NULL,
                             `title` varchar(500) NOT NULL,
-                            `content` text NOT NULL,
+                            `content` longtext NOT NULL,
                             `vote` int(11) DEFAULT '0',
                             `user_id` bigint(20) NOT NULL,
                             `create_date` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                            `closed` int(1) DEFAULT '0'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+                            `closed` int(1) DEFAULT '0',
+                            `status` enum('nouveau','planifie','rejete') NOT NULL DEFAULT 'nouveau'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -249,11 +250,11 @@ CREATE TABLE `feedback` (
 
 CREATE TABLE `feedback_comment` (
                                     `id` int(10) UNSIGNED NOT NULL,
-                                    `content` text NOT NULL,
+                                    `content` longtext NOT NULL,
                                     `user_id` bigint(20) NOT NULL,
                                     `feedback_id` int(10) NOT NULL,
                                     `create_date` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -262,9 +263,32 @@ CREATE TABLE `feedback_comment` (
 --
 
 CREATE TABLE `feedback_vote` (
-                                 `id` int(10) UNSIGNED NOT NULL,
+                                 `feedback_id` int(10) UNSIGNED NOT NULL,
                                  `user_id` bigint(20) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Structure de la table `feedback_tag`
+--
+
+CREATE TABLE `feedback_tag` (
+                                `id` int(10) UNSIGNED NOT NULL,
+                                `name` varchar(50) NOT NULL,
+                                `is_quick_access` tinyint(1) NOT NULL DEFAULT '0'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Structure de la table `feedback_tag_assignment`
+--
+
+CREATE TABLE `feedback_tag_assignment` (
+                                           `feedback_id` int(10) UNSIGNED NOT NULL,
+                                           `tag_id` int(10) UNSIGNED NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -628,13 +652,28 @@ ALTER TABLE `feedback`
 -- Index pour la table `feedback_comment`
 --
 ALTER TABLE `feedback_comment`
-    ADD PRIMARY KEY (`id`);
+    ADD PRIMARY KEY (`id`),
+  ADD KEY `IDX_FEEDBACK_COMMENT_FEEDBACK_DATE` (`feedback_id`,`create_date`);
 
 --
 -- Index pour la table `feedback_vote`
 --
 ALTER TABLE `feedback_vote`
-    ADD PRIMARY KEY (`id`,`user_id`);
+    ADD PRIMARY KEY (`feedback_id`,`user_id`);
+
+--
+-- Index pour la table `feedback_tag`
+--
+ALTER TABLE `feedback_tag`
+    ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `UNIQ_FEEDBACK_TAG_NAME` (`name`);
+
+--
+-- Index pour la table `feedback_tag_assignment`
+--
+ALTER TABLE `feedback_tag_assignment`
+    ADD PRIMARY KEY (`feedback_id`,`tag_id`),
+  ADD KEY `IDX_FEEDBACK_TAG_ASSIGNMENT_TAG` (`tag_id`);
 
 --
 -- Index pour la table `feature_flip`
@@ -813,6 +852,12 @@ ALTER TABLE `feedback`
 -- AUTO_INCREMENT pour la table `feedback_comment`
 --
 ALTER TABLE `feedback_comment`
+    MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT pour la table `feedback_tag`
+--
+ALTER TABLE `feedback_tag`
     MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --

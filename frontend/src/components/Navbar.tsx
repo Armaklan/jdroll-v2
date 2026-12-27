@@ -19,6 +19,7 @@ import {
   X,
   Bell,
   Shield,
+  Lightbulb,
 } from 'lucide-react';
 
 export type AppView =
@@ -33,6 +34,7 @@ export type AppView =
   | 'campaign-forum'
   | 'topic-view'
   | 'forum'
+  | 'feedback'
   | 'administration'
   | 'help';
 
@@ -60,6 +62,8 @@ export const viewToPath = (view: AppView): string => {
       return '/forum/0';
     case 'forum':
       return '/forum/0';
+    case 'feedback':
+      return '/feedback';
     case 'administration':
       return '/administration';
     case 'help':
@@ -136,6 +140,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setCurrentView }) =
     if (path === '/login') return 'login';
     if (path === '/register') return 'register';
     if (path.startsWith('/messagerie')) return 'messages';
+    if (path.startsWith('/feedback')) return 'feedback';
     if (path === '/chat') return 'chat';
     if (path === '/my-campaigns') return 'my-campaigns';
     if (path === '/campaigns/new' || path === '/create-campaign') return 'create-campaign';
@@ -248,6 +253,23 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setCurrentView }) =
               <MessagesSquare className="w-4 h-4" />
               <span>Forum</span>
             </a>
+
+            {/* Feedback (membres authentifiés) */}
+            {isAuthenticated && (
+              <a
+                href="/feedback"
+                onClick={(e) => handleLinkClick(e, 'feedback')}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium transition ${
+                  activeView === 'feedback'
+                    ? 'text-indigo-600 bg-indigo-50/80 font-semibold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+                }`}
+                data-testid="feedback-nav-desktop"
+              >
+                <Lightbulb className="w-4 h-4" />
+                <span>Feedback</span>
+              </a>
+            )}
 
             {/* Tchat */}
             <a
@@ -477,6 +499,23 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setCurrentView }) =
               <MessagesSquare className="w-4 h-4 text-indigo-600" />
               <span>Forum</span>
             </a>
+
+            {/* Feedback (membres authentifiés) */}
+            {isAuthenticated && (
+              <a
+                href="/feedback"
+                onClick={(e) => handleLinkClick(e, 'feedback')}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium ${
+                  activeView === 'feedback'
+                    ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                    : 'text-slate-700 hover:bg-slate-50'
+                }`}
+                data-testid="feedback-nav-mobile"
+              >
+                <Lightbulb className="w-4 h-4 text-indigo-600" />
+                <span>Feedback</span>
+              </a>
+            )}
 
             {/* Tchat */}
             <a

@@ -22,6 +22,7 @@ import { featureRoutes } from './controllers/feature.controller.js';
 import { annonceRoutes } from './controllers/annonce.controller.js';
 import { uploadRoutes } from './controllers/upload.controller.js';
 import { grammarRoutes } from './controllers/grammar.controller.js';
+import { feedbackRoutes } from './controllers/feedback.controller.js';
 import { notificationListener } from './listeners/notification.listener.js';
 
 export async function buildApp() {
@@ -96,6 +97,7 @@ export async function buildApp() {
   await app.register(annonceRoutes);
   await app.register(uploadRoutes);
   await app.register(grammarRoutes);
+  await app.register(feedbackRoutes);
 
   return app;
 }

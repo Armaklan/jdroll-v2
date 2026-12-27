@@ -65,6 +65,8 @@ interface WysiwygEditorProps {
   availableUsers?: Array<{ id?: number; username: string; avatar?: string }>;
   availableCartes?: Array<{ id: number; name: string }>;
   focusSignal?: number;
+  sanitizeValue?: (value: string) => string;
+  enableForumBbcode?: boolean;
 }
 
 export const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
@@ -79,6 +81,8 @@ export const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
   availableUsers,
   availableCartes,
   focusSignal,
+  sanitizeValue,
+  enableForumBbcode = true,
 }) => {
   const editorRef = useRef<HTMLDivElement>(null);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
@@ -208,13 +212,14 @@ export const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
   // Synchronise le contenu externe avec le contentEditable quand ce n'est pas l'utilisateur qui tape
   useEffect(() => {
     if (editorRef.current && !isSourceMode) {
-      if (editorRef.current.innerHTML !== value) {
+      const externalValue = sanitizeValue ? sanitizeValue(value) : value;
+      if (editorRef.current.innerHTML !== externalValue) {
         isUpdatingFromProp.current = true;
-        editorRef.current.innerHTML = value || '';
+        editorRef.current.innerHTML = externalValue || '';
         isUpdatingFromProp.current = false;
       }
     }
-  }, [value, isSourceMode]);
+  }, [value, isSourceMode, sanitizeValue]);
 
   // Vérification grammaticale debouncée : après une pause de saisie, le texte
   // brut extrait de l'éditeur est envoyé au correcteur (proxy backend)
@@ -295,6 +300,13 @@ export const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
         onChange(html);
       }
     }
+  };
+
+  const handleToggleSourceMode = () => {
+    if (isSourceMode && sanitizeValue) {
+      onChange(sanitizeValue(value));
+    }
+    setIsSourceMode((current) => !current);
   };
 
   const executeCommand = (command: string, arg: string | undefined = undefined) => {
@@ -1485,6 +1497,7 @@ export const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
         </div>
 
         {/* Éléments avancés (Private, Hide, PNJ, Carte) */}
+        {enableForumBbcode && (
         <div className="flex items-center gap-1 px-1 border-r border-slate-200">
           <button
             type="button"
@@ -1527,6 +1540,7 @@ export const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
             <span className="hidden sm:inline">Carte</span>
           </button>
         </div>
+        )}
 
         {/* Nettoyage, Options & Source */}
         <div className="flex items-center gap-0.5 ml-auto">
@@ -1576,7 +1590,7 @@ export const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setIsSourceMode(!isSourceMode)}
+            onClick={handleToggleSourceMode}
             disabled={disabled}
             title={isSourceMode ? 'Revenir au mode Visuel' : 'Afficher le code source HTML'}
             className={`p-1.5 rounded-lg transition cursor-pointer ${

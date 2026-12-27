@@ -676,3 +676,80 @@ export interface RawAnnonceRow {
   create_date: Date | string;
   end_date: Date | string;
 }
+
+export const FEEDBACK_STATUSES = ['nouveau', 'planifie', 'rejete'] as const;
+export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
+export type FeedbackSort = 'recent' | 'votes';
+
+export interface FeedbackTag {
+  id: number;
+  name: string;
+  isQuickAccess: boolean;
+}
+
+export interface Feedback {
+  id: number;
+  title: string;
+  description: string;
+  status: FeedbackStatus;
+  createdAt: string;
+  authorId: number;
+  authorUsername: string;
+  authorAvatar: string;
+  authorProfil: number;
+  tags: FeedbackTag[];
+  votesCount: number;
+  hasVoted: boolean;
+}
+
+export interface FeedbackListFilters {
+  search?: string;
+  tagIds?: number[];
+  sort?: FeedbackSort;
+}
+
+export interface RawFeedbackRow {
+  id: number;
+  title: string;
+  content: string;
+  status: FeedbackStatus;
+  user_id: number;
+  create_date: Date | string;
+  author_username: string;
+  author_avatar: string | null;
+  author_profil: number;
+  vote_count: number | string;
+  has_voted: number | boolean;
+}
+
+export interface RawFeedbackTagRow {
+  id: number;
+  name: string;
+  is_quick_access: number | boolean;
+}
+
+export interface RawFeedbackAssignmentRow extends RawFeedbackTagRow {
+  feedback_id: number;
+}
+
+export interface FeedbackComment {
+  id: number;
+  feedbackId: number;
+  content: string;
+  createdAt: string;
+  authorId: number;
+  authorUsername: string;
+  authorAvatar: string;
+  authorProfil: number;
+}
+
+export interface RawFeedbackCommentRow {
+  id: number;
+  feedback_id: number;
+  content: string;
+  user_id: number;
+  create_date: Date | string;
+  author_username: string;
+  author_avatar: string | null;
+  author_profil: number;
+}
