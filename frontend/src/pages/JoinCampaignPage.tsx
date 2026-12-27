@@ -79,7 +79,7 @@ export const JoinCampaignPage: React.FC<JoinCampaignPageProps> = ({ onNavigate }
         }
       } else {
         const recruitingCampaigns = data.filter(
-          (c) => c.isRecrutementOpen && !c.isArchived && c.statut !== 2 && c.statut !== 3
+          (c) => c.isRecrutementOpen && !c.isArchived && c.statut !== 1 && c.statut !== 2 && c.statut !== 3
         );
         setCampaigns(recruitingCampaigns);
       }

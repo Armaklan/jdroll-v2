@@ -32,7 +32,7 @@ export const HomeCampaignCarousel: React.FC<HomeCampaignCarouselProps> = ({ onOp
         if (cancelled) return;
 
         const recruiting = all.filter(
-          (c) => c.isRecrutementOpen && !c.isArchived && c.statut !== 2 && c.statut !== 3
+          (c) => c.isRecrutementOpen && !c.isArchived && c.statut !== 1 && c.statut !== 2 && c.statut !== 3
         );
 
         if (recruiting.length > 0) {
