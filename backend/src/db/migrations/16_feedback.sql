@@ -6,7 +6,8 @@
 ALTER TABLE `feedback`
   ADD COLUMN `status` enum('nouveau','planifie','rejete') NOT NULL DEFAULT 'nouveau' AFTER `closed`;
 
-ALTER TABLE `feedback_vote` RENAME COLUMN `id` TO `feedback_id`;
+ALTER TABLE `feedback_vote`
+    CHANGE COLUMN `id` `feedback_id` INT NOT NULL AUTO_INCREMENT
 
 CREATE TABLE IF NOT EXISTS `feedback_tag` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
