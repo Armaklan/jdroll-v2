@@ -347,6 +347,42 @@ export const campaignsApi = {
     return request<TopicDetail>(url);
   },
 
+  /**
+   * Exporte un sujet complet en PDF ou EPUB et déclenche le téléchargement.
+   * Retourne le nom du fichier téléchargé.
+   */
+  async exportTopic(topicId: number, format: 'pdf' | 'epub'): Promise<string> {
+    const token = getToken();
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`/api/topics/${topicId}/export?format=${format}`, { headers });
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || data.message || `Erreur lors de l'export (${response.status})`);
+    }
+
+    // Extraire le nom de fichier depuis le header Content-Disposition
+    const contentDisposition = response.headers.get('Content-Disposition') || '';
+    const filenameMatch = contentDisposition.match(/filename="([^"]+)"/);
+    const filename = filenameMatch ? filenameMatch[1] : `sujet-${topicId}.${format}`;
+
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    return filename;
+  },
+
   async createPost(topicId: number, content: string, persoId?: number | null, editor: 0 | 1 = 0) {
     return request<{ post: any }>(`/api/topics/${topicId}/posts`, {
       method: 'POST',

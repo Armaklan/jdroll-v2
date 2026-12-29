@@ -26,6 +26,7 @@ import { deleteTopicUseCase, DeleteTopicUseCase } from '../usecases/forum/delete
 import { reorderSectionsUseCase, ReorderSectionsUseCase } from '../usecases/forum/reorder-sections.usecase.js';
 import { reorderTopicsUseCase, ReorderTopicsUseCase } from '../usecases/forum/reorder-topics.usecase.js';
 import { markAllForumTopicsAsReadUseCase, MarkAllForumTopicsAsReadUseCase } from '../usecases/forum/mark-all-topics-as-read.usecase.js';
+import { exportTopicUseCase, ExportTopicUseCase } from '../usecases/forum/export-topic.usecase.js';
 import { createCharacterUseCase, CreateCharacterUseCase } from '../usecases/character/create-character.usecase.js';
 import { updateCharacterUseCase, UpdateCharacterUseCase } from '../usecases/character/update-character.usecase.js';
 import { deleteCharacterUseCase, DeleteCharacterUseCase } from '../usecases/character/delete-character.usecase.js';
@@ -167,6 +168,10 @@ const getTopicPostsParamsSchema = z.object({
 
 const getTopicPostsQuerySchema = z.object({
   page: z.coerce.number().int().nonnegative().optional(),
+});
+
+const exportTopicQuerySchema = z.object({
+  format: z.enum(['pdf', 'epub']).default('pdf'),
 });
 
 const getRecentForumTopicsQuerySchema = z.object({
@@ -411,7 +416,8 @@ export class CampaignController {
     private readonly themeQueryService: ThemeQueries = themeQueries,
     private readonly applyThemeUseCaseService: ApplyThemeUseCase = applyThemeUseCase,
     private readonly promoteAssistantMjUseCaseService: PromoteAssistantMjUseCase = promoteAssistantMjUseCase,
-    private readonly removeAssistantMjUseCaseService: RemoveAssistantMjUseCase = removeAssistantMjUseCase
+    private readonly removeAssistantMjUseCaseService: RemoveAssistantMjUseCase = removeAssistantMjUseCase,
+    private readonly exportTopicUseCaseService: ExportTopicUseCase = exportTopicUseCase
   ) {}
 
   /**
@@ -979,6 +985,69 @@ export class CampaignController {
       }
       request.log.error(error);
       return reply.status(500).send({ error: 'Erreur lors de la récupération des messages du sujet' });
+    }
+  }
+
+  /**
+   * GET /api/topics/:id/export?format=pdf|epub
+   * Exporte un sujet complet (tous ses messages) en PDF ou EPUB
+   */
+  async exportTopic(request: FastifyRequest, reply: FastifyReply) {
+    const parseParams = getTopicPostsParamsSchema.safeParse(request.params);
+    if (!parseParams.success) {
+      return reply.status(400).send({
+        error: 'Identifiant de sujet invalide',
+        details: parseParams.error.format(),
+      });
+    }
+
+    const parseQuery = exportTopicQuerySchema.safeParse(request.query);
+    if (!parseQuery.success) {
+      return reply.status(400).send({
+        error: 'Format d\'export invalide (pdf ou epub attendu)',
+        details: parseQuery.error.format(),
+      });
+    }
+
+    const { id: topicId } = parseParams.data;
+    const { format } = parseQuery.data;
+
+    let userId: number | undefined;
+    let userProfil: number | undefined;
+    try {
+      await request.jwtVerify();
+      userId = (request.user as JWTPayload)?.id;
+      userProfil = (request.user as JWTPayload)?.profil;
+    } catch {
+      // Utilisateur non connecté / invité
+    }
+
+    try {
+      const result = await this.exportTopicUseCaseService.execute({
+        topicId,
+        userId,
+        userProfil,
+        format,
+      });
+
+      return reply
+        .status(200)
+        .header('Content-Type', result.contentType)
+        .header('Content-Disposition', `attachment; filename="${result.filename}"`)
+        .header('Content-Length', result.buffer.length)
+        .send(result.buffer);
+    } catch (error) {
+      if (error instanceof TopicNotFoundError) {
+        return reply.status(404).send({ error: error.message });
+      }
+      if (error instanceof ForbiddenError) {
+        return reply.status(403).send({ error: error.message });
+      }
+      if (error instanceof ValidationError) {
+        return reply.status(400).send({ error: error.message });
+      }
+      request.log.error(error);
+      return reply.status(500).send({ error: 'Erreur lors de l\'export du sujet' });
     }
   }
 
@@ -3171,6 +3240,18 @@ export class CampaignController {
       '/api/campaigns/:campaignId/topics/:id',
       { preHandler: [app.authenticate] },
       (req, rep) => this.getTopicPosts(req, rep)
+    );
+
+    // Routes pour exporter un sujet complet en PDF ou EPUB
+    app.get(
+      '/api/topics/:id/export',
+      { preHandler: [app.authenticate] },
+      (req, rep) => this.exportTopic(req, rep)
+    );
+    app.get(
+      '/api/campaigns/:campaignId/topics/:id/export',
+      { preHandler: [app.authenticate] },
+      (req, rep) => this.exportTopic(req, rep)
     );
 
     // Route authentifiée pour poster un message dans un sujet

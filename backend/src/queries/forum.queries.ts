@@ -1,7 +1,7 @@
 import { ICampaignRepository, campaignRepository } from '../repositories/campaign.repository.js';
 import { IForumRepository, forumRepository } from '../repositories/forum.repository.js';
 import { IAbsenceRepository, absenceRepository } from '../repositories/absence.repository.js';
-import { CampaignForumData, GeneralForumData, RecentGeneralTopicsData, TopicDetail, CharacterSummary, CampaignSummary, TopicUserSummary, CampaignParticipant } from '../types/index.js';
+import { CampaignForumData, GeneralForumData, RecentGeneralTopicsData, TopicDetail, TopicExportData, CharacterSummary, CampaignSummary, TopicUserSummary, CampaignParticipant } from '../types/index.js';
 import { CampaignNotFoundError, TopicNotFoundError, ForbiddenError } from '../errors/domain.errors.js';
 import { CampaignPermissionService, campaignPermissionService } from '../services/campaign-permission.service.js';
 
@@ -383,6 +383,64 @@ export class ForumQueries {
       textColor: topic.textColor || null,
       linkColor: topic.linkColor || null,
       linkSidebarColor: topic.linkSidebarColor || null,
+    };
+  }
+
+  /**
+   * Récupère un sujet avec TOUS ses messages pour l'export (PDF/EPUB).
+   * Applique les mêmes contrôles d'accès que getTopicPosts (sujets privés),
+   * mais sans pagination et sans marquer le sujet comme lu.
+   */
+  async getTopicForExport(
+    topicId: number,
+    userId?: number,
+    userProfil?: number
+  ): Promise<TopicExportData> {
+    const topic = await this.forumRepo.findTopicById(topicId);
+    if (!topic) {
+      throw new TopicNotFoundError(`Le sujet avec l'identifiant ${topicId} n'existe pas`);
+    }
+
+    let isPrivateVal = 0;
+    const rawIsPrivate = Number(topic.isPrivate || 0);
+    if (rawIsPrivate === 1) {
+      isPrivateVal = 1;
+    } else if (rawIsPrivate === 2) {
+      isPrivateVal = 2;
+    }
+
+    // Contrôle d'accès pour les sujets privés (même logique que getTopicPosts)
+    if (isPrivateVal === 1) {
+      if (!userId) {
+        throw new ForbiddenError("Vous n'avez pas accès à ce sujet privé");
+      }
+      if (topic.campagneId && topic.campagneId > 0) {
+        const isMj = await this.forumRepo.userHasMjRights(topic.campagneId, userId);
+        const isCanRead = isMj ? true : await this.forumRepo.isUserTopicCanRead(topic.id, userId);
+        if (!isMj && !isCanRead) {
+          throw new ForbiddenError("Vous n'avez pas accès à ce sujet privé");
+        }
+      } else {
+        const isCanRead = await this.forumRepo.isUserTopicCanRead(topic.id, userId);
+        if (!isCanRead) {
+          throw new ForbiddenError("Vous n'avez pas accès à ce sujet privé");
+        }
+      }
+    }
+
+    // Récupérer TOUS les messages sans pagination (offset 0, limit = total)
+    const totalPosts = await this.forumRepo.countPostsByTopicId(topicId);
+    const posts = totalPosts > 0
+      ? await this.forumRepo.findPostsByTopicId(topicId, 0, totalPosts, userId)
+      : [];
+
+    return {
+      id: topic.id,
+      title: topic.title,
+      sectionTitle: topic.sectionTitle,
+      campaignTitle: topic.campaignTitle || 'Forum Général',
+      campagneId: topic.campagneId ?? null,
+      posts,
     };
   }
 }

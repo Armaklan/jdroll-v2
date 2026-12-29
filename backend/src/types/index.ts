@@ -423,6 +423,15 @@ export interface RawTopicDetail {
   linkSidebarColor?: string | null;
 }
 
+export interface TopicExportData {
+  id: number;
+  title: string;
+  sectionTitle: string;
+  campaignTitle: string;
+  campagneId: number | null;
+  posts: ForumPost[];
+}
+
 export interface NotificationItem {
   id: number;
   userId: number;

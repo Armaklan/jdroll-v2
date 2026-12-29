@@ -1161,4 +1161,167 @@ describe('ForumQueries', () => {
       assert.notEqual(result.campaign.isAssistantMj, true);
     });
   });
+
+  describe('getTopicForExport', () => {
+    it('devrait lever TopicNotFoundError si le sujet n\'existe pas', async () => {
+      const campaignRepo = new MockCampaignRepository(mockCampaign);
+      const forumRepo = new MockForumRepository(mockSections, null, 0, null);
+      const queries = new ForumQueries(campaignRepo, forumRepo, new MockAbsenceRepository(), stubPermissions());
+
+      await assert.rejects(
+        () => queries.getTopicForExport(999, 1),
+        (err: any) => err instanceof TopicNotFoundError
+      );
+    });
+
+    it('devrait retourner tous les messages du sujet sans pagination', async () => {
+      const campaignRepo = new MockCampaignRepository(mockCampaign);
+      // 25 posts au total
+      const forumRepo = new MockForumRepository(mockSections, mockTopic, 25, null);
+      const queries = new ForumQueries(campaignRepo, forumRepo, new MockAbsenceRepository(), stubPermissions());
+
+      const result = await queries.getTopicForExport(101, 1);
+
+      assert.equal(result.id, 101);
+      assert.equal(result.title, 'Règles de la table');
+      assert.equal(result.sectionTitle, 'Général & Règles');
+      assert.equal(result.campaignTitle, 'La Malédiction de Strahd');
+      assert.equal(result.campagneId, 1);
+      // Tous les 25 posts doivent être présents (pas de pagination à 10)
+      assert.equal(result.posts.length, 25);
+    });
+
+    it('devrait ne pas marquer le sujet comme lu (contrairement à getTopicPosts)', async () => {
+      const campaignRepo = new MockCampaignRepository(mockCampaign);
+      const forumRepo = new MockForumRepository(mockSections, mockTopic, 5, null);
+      const queries = new ForumQueries(campaignRepo, forumRepo, new MockAbsenceRepository(), stubPermissions());
+
+      await queries.getTopicForExport(101, 2);
+
+      assert.equal(forumRepo.markTopicAsReadCalls.length, 0, 'L\'export ne doit pas marquer le topic comme lu');
+    });
+
+    it('devrait refuser l\'accès anonyme à un sujet privé', async () => {
+      const privateTopic: RawTopicDetail = {
+        id: 301,
+        sectionId: 10,
+        sectionTitle: 'Général & Règles',
+        campagneId: 1,
+        campaignTitle: 'La Malédiction de Strahd',
+        title: 'Secret de campagne',
+        stickable: 0,
+        isPrivate: 1,
+        isClosed: 0,
+        ordre: 1,
+      };
+
+      const campaignRepo = new MockCampaignRepository(mockCampaign);
+      const forumRepo = new MockForumRepository(mockSections, privateTopic, 2, null);
+      const queries = new ForumQueries(campaignRepo, forumRepo, new MockAbsenceRepository(), stubPermissions());
+
+      await assert.rejects(
+        () => queries.getTopicForExport(301, undefined),
+        (err: any) => err instanceof ForbiddenError
+      );
+    });
+
+    it('devrait refuser l\'accès à un utilisateur non autorisé sur un sujet privé', async () => {
+      const privateTopic: RawTopicDetail = {
+        id: 301,
+        sectionId: 10,
+        sectionTitle: 'Général & Règles',
+        campagneId: 1,
+        campaignTitle: 'La Malédiction de Strahd',
+        title: 'Secret de campagne',
+        stickable: 0,
+        isPrivate: 1,
+        isClosed: 0,
+        ordre: 1,
+      };
+
+      const campaignRepo = new MockCampaignRepository(mockCampaign);
+      const forumRepo = new MockForumRepository(mockSections, privateTopic, 2, null);
+      const queries = new ForumQueries(campaignRepo, forumRepo, new MockAbsenceRepository(), stubPermissions());
+
+      // User 999 n'est ni MJ ni autorisé
+      await assert.rejects(
+        () => queries.getTopicForExport(301, 999),
+        (err: any) => err instanceof ForbiddenError
+      );
+    });
+
+    it('devrait autoriser le MJ à exporter un sujet privé', async () => {
+      const privateTopic: RawTopicDetail = {
+        id: 301,
+        sectionId: 10,
+        sectionTitle: 'Général & Règles',
+        campagneId: 1,
+        campaignTitle: 'La Malédiction de Strahd',
+        title: 'Secret de campagne',
+        stickable: 0,
+        isPrivate: 1,
+        isClosed: 0,
+        ordre: 1,
+      };
+
+      const campaignRepo = new MockCampaignRepository(mockCampaign);
+      const forumRepo = new MockForumRepository(mockSections, privateTopic, 2, null);
+      const queries = new ForumQueries(campaignRepo, forumRepo, new MockAbsenceRepository(), stubPermissions());
+
+      // User 1 = MJ (voir userHasMjRights dans MockForumRepository)
+      const result = await queries.getTopicForExport(301, 1);
+      assert.equal(result.id, 301);
+      assert.equal(result.posts.length, 2);
+    });
+
+    it('devrait autoriser un utilisateur autorisé à exporter un sujet privé', async () => {
+      const privateTopic: RawTopicDetail = {
+        id: 301,
+        sectionId: 10,
+        sectionTitle: 'Général & Règles',
+        campagneId: 1,
+        campaignTitle: 'La Malédiction de Strahd',
+        title: 'Secret de campagne',
+        stickable: 0,
+        isPrivate: 1,
+        isClosed: 0,
+        ordre: 1,
+      };
+
+      const campaignRepo = new MockCampaignRepository(mockCampaign);
+      const forumRepo = new MockForumRepository(mockSections, privateTopic, 2, null);
+      const queries = new ForumQueries(campaignRepo, forumRepo, new MockAbsenceRepository(), stubPermissions());
+
+      // User 2 est autorisé (voir isUserTopicCanRead dans MockForumRepository)
+      const result = await queries.getTopicForExport(301, 2);
+      assert.equal(result.id, 301);
+      assert.equal(result.posts.length, 2);
+    });
+
+    it('devrait retourner un sujet du forum général avec campaignTitle "Forum Général"', async () => {
+      const generalTopic: RawTopicDetail = {
+        id: 201,
+        sectionId: 20,
+        sectionTitle: 'Blabla',
+        campagneId: null,
+        campaignTitle: null,
+        title: 'Sujet général',
+        stickable: 0,
+        isPrivate: 0,
+        isClosed: 0,
+        ordre: 1,
+      };
+
+      const campaignRepo = new MockCampaignRepository(null);
+      const forumRepo = new MockForumRepository(mockSections, generalTopic, 3, null);
+      const queries = new ForumQueries(campaignRepo, forumRepo, new MockAbsenceRepository(), stubPermissions());
+
+      const result = await queries.getTopicForExport(201, 1);
+
+      assert.equal(result.id, 201);
+      assert.equal(result.campagneId, null);
+      assert.equal(result.campaignTitle, 'Forum Général');
+      assert.equal(result.posts.length, 3);
+    });
+  });
 });

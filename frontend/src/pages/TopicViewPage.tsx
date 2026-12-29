@@ -58,6 +58,9 @@ import {
   Check,
   Quote,
   ArrowUp,
+  Download,
+  FileText,
+  BookOpen,
 } from 'lucide-react';
 
 interface TopicViewPageProps {
@@ -134,6 +137,12 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
 
   // État de visualisation de la fiche d'un personnage
   const [viewingCharacterId, setViewingCharacterId] = useState<number | null>(null);
+
+  // État d'export du sujet (PDF/EPUB)
+  const [isExporting, setIsExporting] = useState<'pdf' | 'epub' | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState<boolean>(false);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
 
   // Détection de nouveaux messages pendant la lecture du sujet
   const [newPostsCount, setNewPostsCount] = useState<number>(0);
@@ -243,6 +252,33 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
       navigate(`/forum/${campId}`);
     }
   };
+
+  const handleExport = async (format: 'pdf' | 'epub') => {
+    if (!effectiveTopicId || isExporting) return;
+    setIsExportMenuOpen(false);
+    setIsExporting(format);
+    setExportError(null);
+    try {
+      await campaignsApi.exportTopic(effectiveTopicId, format);
+    } catch (err: any) {
+      setExportError(err.message || `Erreur lors de l'export ${format.toUpperCase()}.`);
+      setTimeout(() => setExportError(null), 5000);
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  // Refermer le sous-menu d'export lors d'un clic en dehors
+  useEffect(() => {
+    if (!isExportMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as Node)) {
+        setIsExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isExportMenuOpen]);
 
   const fetchTopic = async (pageToFetch?: number) => {
     if (!effectiveTopicId) return;
@@ -1108,17 +1144,85 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
             </p>
           </div>
 
-          {/* Bouton pour répondre directement */}
-          {topicDetail.canPost && (
-            <button
-              onClick={() => formRef.current?.scrollIntoView({ behavior: 'smooth' })}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>Répondre au sujet</span>
-            </button>
-          )}
+          {/* Boutons d'action : répondre + exporter */}
+          <div className="flex flex-wrap items-center gap-2">
+            {topicDetail.canPost && (
+              <button
+                onClick={() => formRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Répondre au sujet</span>
+              </button>
+            )}
+
+            {/* Export du fil complet : bouton avec sous-menu */}
+            <div className="relative inline-flex" ref={exportMenuRef} data-testid="topic-export-buttons">
+              <button
+                onClick={() => setIsExportMenuOpen((prev) => !prev)}
+                disabled={isExporting !== null}
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 rounded-xl text-xs font-semibold shadow-2xs transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                title="Exporter le fil complet"
+                data-testid="export-menu-button"
+                aria-haspopup="menu"
+                aria-expanded={isExportMenuOpen}
+              >
+                {isExporting !== null ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Download className="w-3.5 h-3.5" />
+                )}
+                <span>Export</span>
+                <ChevronDown className={`w-3 h-3 transition-transform ${isExportMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {isExportMenuOpen && (
+                <div
+                  className="absolute right-0 top-full mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-50"
+                  role="menu"
+                  data-testid="export-menu"
+                >
+                  <button
+                    onClick={() => handleExport('pdf')}
+                    disabled={isExporting !== null}
+                    className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    role="menuitem"
+                    data-testid="export-pdf-button"
+                  >
+                    {isExporting === 'pdf' ? (
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <FileText className="w-3.5 h-3.5" />
+                    )}
+                    <span>Exporter en PDF</span>
+                  </button>
+                  <button
+                    onClick={() => handleExport('epub')}
+                    disabled={isExporting !== null}
+                    className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    role="menuitem"
+                    data-testid="export-epub-button"
+                  >
+                    {isExporting === 'epub' ? (
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <BookOpen className="w-3.5 h-3.5" />
+                    )}
+                    <span>Exporter en EPUB</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
+
+        {/* Message d'erreur d'export */}
+        {exportError && (
+          <div className="mt-3 flex items-center gap-2 p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700" data-testid="export-error">
+            <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
+            <span>{exportError}</span>
+          </div>
+        )}
       </div>
 
       {/* Barre de pagination supérieure */}
