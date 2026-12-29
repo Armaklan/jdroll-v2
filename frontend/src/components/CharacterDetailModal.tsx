@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { campaignsApi } from '../api/campaigns';
-import { CampaignCharacter, CampaignSummary } from '../types/campaign';
+import { CampaignCharacter, CampaignParticipant, CampaignSummary } from '../types/campaign';
 import { CharacterWidgetsRenderer } from './CharacterWidgetsRenderer';
+import { CharacterFormModal } from './CharacterFormModal';
 import { GraphicSheetPages } from './GraphicSheetPages';
 import { ProgrammedSheetRenderer } from './ProgrammedSheetRenderer';
 import { parseSheetDefinition, parseSheetValues, resolveSheetMode } from '../utils/programmed-sheet';
@@ -43,17 +43,20 @@ export const CharacterDetailModal: React.FC<CharacterDetailModalProps> = ({
   onUpdateCharacterWidget,
 }) => {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [character, setCharacter] = useState<CampaignCharacter | null>(initialCharacter || null);
   const [campaign, setCampaign] = useState<CampaignSummary | null>(initialCampaign || null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [isEditOpen, setIsEditOpen] = useState<boolean>(false);
+  const [editCategories, setEditCategories] = useState<{ id: number | null; name: string }[]>([]);
+  const [editParticipants, setEditParticipants] = useState<CampaignParticipant[]>([]);
 
   useEffect(() => {
     if (!isOpen || !characterId) {
       if (!isOpen) {
         setCharacter(null);
         setError(null);
+        setIsEditOpen(false);
       }
       return;
     }
@@ -108,6 +111,35 @@ export const CharacterDetailModal: React.FC<CharacterDetailModalProps> = ({
   const canEditCharacter = isMj || isOwner;
   const editCampaignId = campaignId || campaign?.id || character?.campagneId || null;
 
+  // Ouvre le formulaire d'édition sur place, sans quitter la page courante.
+  // Les catégories et participants ne sont nécessaires que pour le MJ
+  // (champs d'administration du formulaire) et sont chargés à la demande.
+  const openEditForm = () => {
+    setIsEditOpen(true);
+    if (isMj && editCampaignId) {
+      campaignsApi
+        .getCampaignCharacters(editCampaignId)
+        .then((res) => {
+          setEditCategories(
+            res.categories
+              .filter((c) => c.id !== null)
+              .map((c) => ({ id: c.id, name: c.name }))
+          );
+        })
+        .catch(() => {
+          // Listes vides : le formulaire reste utilisable sans elles
+        });
+      campaignsApi
+        .getCampaignParticipants(editCampaignId)
+        .then(setEditParticipants)
+        .catch(() => {});
+    }
+  };
+
+  const handleCharacterSaved = (saved: CampaignCharacter) => {
+    setCharacter((prev) => (prev ? { ...prev, ...saved } : saved));
+  };
+
   const handleUpdateWidget = async (widgetId: string, delta: number) => {
     if (!character) return;
     const campaignWidgetsRaw = campaign?.widgets;
@@ -132,6 +164,7 @@ export const CharacterDetailModal: React.FC<CharacterDetailModalProps> = ({
   };
 
   return (
+    <>
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150"
       onClick={(e) => {
@@ -168,8 +201,7 @@ export const CharacterDetailModal: React.FC<CharacterDetailModalProps> = ({
                     return;
                   }
                   e.preventDefault();
-                  onClose();
-                  navigate(`/campaigns/${editCampaignId}/characters?char=${character.id}&edit=1`);
+                  openEditForm();
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition border border-indigo-200 cursor-pointer"
                 title="Modifier la fiche du personnage"
@@ -414,5 +446,17 @@ export const CharacterDetailModal: React.FC<CharacterDetailModalProps> = ({
         </div>
       </div>
     </div>
+    <CharacterFormModal
+      isOpen={isEditOpen}
+      onClose={() => setIsEditOpen(false)}
+      campaignId={editCampaignId ?? character?.campagneId ?? 0}
+      campaign={campaign}
+      categories={editCategories}
+      participants={editParticipants}
+      isMj={isMj}
+      character={character}
+      onSaved={handleCharacterSaved}
+    />
+    </>
   );
 };

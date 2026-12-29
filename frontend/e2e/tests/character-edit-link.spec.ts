@@ -5,8 +5,10 @@ import { LoginPage } from '../page-objects/LoginPage';
 /**
  * Bouton "Éditer" de la fiche de personnage en visualisation :
  * - visible uniquement pour le MJ ou le joueur propriétaire du personnage
- * - un vrai lien <a href> ouvrable dans la fenêtre courante ou en nouvel onglet
- *   (l'URL ?char=<id>&edit=1 ouvre directement le personnage en édition)
+ * - un vrai lien <a href> : un clic simple ouvre le formulaire d'édition
+ *   dans une modale sur place (sans quitter la page courante), tandis que
+ *   ctrl+clic l'ouvre dans un nouvel onglet via l'URL ?char=<id>&edit=1
+ *   (qui ouvre directement le personnage en édition dans la galerie)
  *
  * Données seedées directement en base (docker jdroll-mysql), nettoyées après.
  */
@@ -206,21 +208,24 @@ test.describe('Bouton Éditer de la fiche de personnage', () => {
     await expect(editFormHeading(newPage)).toBeVisible();
   });
 
-  test('le MJ voit le lien Éditer dans la modale ouverte depuis un sujet du forum (même fenêtre)', async ({ page }) => {
+  test('le MJ édite le personnage depuis la modale du forum sans quitter la page', async ({ page }) => {
     await loginAs(page, MJ_USER);
     await openCharacterModalFromTopic(page);
 
     const editLink = page.locator(`a[href="${editLinkHref()}"]`);
     await expect(editLink).toBeVisible();
 
-    // Act: clic normal -> navigation vers la galerie avec le personnage en édition
+    // Act: clic normal -> le formulaire d'édition s'ouvre sur place
     await editLink.click();
 
-    await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/characters\\?char=${characterId}`));
+    // Assert: on reste sur le sujet du forum et le formulaire est ouvert
+    await expect(page).toHaveURL(new RegExp(`/forum/${campaignId}/${topicId}`));
     await expect(editFormHeading(page)).toBeVisible();
   });
 
-  test('le joueur propriétaire voit le lien Éditer dans la modale ouverte depuis un sujet du forum', async ({ page }) => {
+  test('le joueur propriétaire édite le personnage depuis la modale du forum sans quitter la page', async ({
+    page,
+  }) => {
     await loginAs(page, OWNER_USER);
     await openCharacterModalFromTopic(page);
 
@@ -229,8 +234,26 @@ test.describe('Bouton Éditer de la fiche de personnage', () => {
 
     await editLink.click();
 
-    await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/characters\\?char=${characterId}`));
+    await expect(page).toHaveURL(new RegExp(`/forum/${campaignId}/${topicId}`));
     await expect(editFormHeading(page)).toBeVisible();
+  });
+
+  test("depuis le forum, l'enregistrement met à jour la fiche sans quitter la page", async ({ page }) => {
+    await loginAs(page, MJ_USER);
+    await openCharacterModalFromTopic(page);
+
+    await page.locator(`a[href="${editLinkHref()}"]`).click();
+    await expect(editFormHeading(page)).toBeVisible();
+
+    const newConcept = `Concept modifié ${runId}`;
+    await page.getByPlaceholder('ex: Guerrier nain, Mage...').fill(newConcept);
+    await page.getByRole('button', { name: 'Enregistrer les modifications' }).click();
+
+    // Assert: le formulaire se ferme, la fiche affiche la nouvelle valeur,
+    // et on est toujours sur le sujet du forum
+    await expect(editFormHeading(page)).not.toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/forum/${campaignId}/${topicId}`));
+    await expect(page.getByText(newConcept)).toBeVisible();
   });
 
   test('un joueur non propriétaire ne voit pas le lien Éditer dans la modale du forum', async ({ page }) => {
