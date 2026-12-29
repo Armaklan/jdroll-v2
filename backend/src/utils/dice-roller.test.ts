@@ -238,6 +238,40 @@ describe('Dice Roller Engine', () => {
       assert.ok(html.includes('dice-roll-card'));
     });
 
+    it('affiche le nom de l\'auteur du jet dans le contenu HTML', () => {
+      const rng = createSequenceRng([0.2, 0.55, 0.9]);
+      const evaluation = evaluateDiceFormula('3d6 + 3', 'Attaque à la hache', rng);
+      const html = generateDicePostContent(evaluation, 'Attaque à la hache', 'Aragorn');
+
+      assert.ok(html.includes('Aragorn'));
+    });
+
+    it('affiche « par XXX » sur la même ligne que la description du jet', () => {
+      const rng = createSequenceRng([0.2, 0.55, 0.9]);
+      const evaluation = evaluateDiceFormula('3d6 + 3', 'Attaque à la hache', rng);
+      const html = generateDicePostContent(evaluation, 'Attaque à la hache', 'Aragorn');
+
+      // Le nom d'auteur doit être dans le même bloc d'en-tête que la description
+      const headerMatch = html.match(/<div class="flex flex-wrap items-center gap-2 font-bold text-sm text-indigo-700 pb-2">([\s\S]*?)<\/div>/);
+      assert.ok(headerMatch, 'Le bloc en-tête doit exister');
+      const headerContent = headerMatch[1];
+      assert.ok(headerContent.includes('Attaque à la hache'), 'La description doit être dans l\'en-tête');
+      assert.ok(headerContent.includes('Aragorn'), 'Le nom d\'auteur doit être dans l\'en-tête (même ligne)');
+      assert.ok(headerContent.includes('par'), 'Le mot « par » doit précéder le nom');
+
+      // Il ne doit pas y avoir de div séparé pour l'auteur après l'en-tête
+      assert.ok(!html.includes('</div>\n  <div class="text-xs text-slate-500 pb-1">par'), 'L\'auteur ne doit plus être sur une ligne séparée');
+    });
+
+    it('échappe les caractères HTML dangereux dans le nom de l\'auteur', () => {
+      const rng = createSequenceRng([0.5]);
+      const evaluation = evaluateDiceFormula('1d6', 'Test', rng);
+      const html = generateDicePostContent(evaluation, 'Test', '<script>alert("xss")</script>');
+
+      assert.ok(!html.includes('<script>'));
+      assert.ok(html.includes('&lt;script&gt;'));
+    });
+
     it('échappe les caractères HTML dangereux dans la description', () => {
       const rng = createSequenceRng([0.5]);
       const evaluation = evaluateDiceFormula('1d6', '<script>alert("xss")</script>', rng);

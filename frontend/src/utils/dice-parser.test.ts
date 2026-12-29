@@ -11,6 +11,35 @@ describe('Frontend Dice Parser', () => {
     assert.ok(svg.includes('aria-label="d8 ( 2 )"'));
   });
 
+  it('doit afficher les dés dans une taille plus grande (w-9 h-9) pour la lisibilité', () => {
+    const d6 = renderDieSvg('d6', 5);
+    assert.ok(d6.includes('w-9 h-9'), 'd6 doit utiliser la classe w-9 h-9');
+    assert.ok(!d6.includes('w-7 h-7'), 'd6 ne doit plus utiliser w-7 h-7');
+
+    const d20 = renderDieSvg('d20', 20);
+    assert.ok(d20.includes('w-9 h-9'), 'd20 doit utiliser la classe w-9 h-9');
+
+    const du = renderDieSvg('du', 1);
+    assert.ok(du.includes('w-9 h-9'), 'du doit utiliser la classe w-9 h-9');
+
+    const df = renderDieSvg('df', 1);
+    assert.ok(df.includes('w-9 h-9'), 'df doit utiliser la classe w-9 h-9');
+  });
+
+  it('doit utiliser des tailles de police plus grandes pour les valeurs des dés', () => {
+    // d6 avec une valeur simple : la police de base doit être augmentée (>= 16)
+    const d6 = renderDieSvg('d6', 5);
+    const fontMatch = d6.match(/font-size="([\d.]+)"/);
+    assert.ok(fontMatch, 'd6 doit avoir un font-size');
+    assert.ok(parseFloat(fontMatch[1]) >= 16, `font-size du d6 doit être >= 16, reçu: ${fontMatch[1]}`);
+
+    // d20 avec valeur double chiffres
+    const d20 = renderDieSvg('d20', 20);
+    const fontMatch20 = d20.match(/font-size="([\d.]+)"/);
+    assert.ok(fontMatch20, 'd20 doit avoir un font-size');
+    assert.ok(parseFloat(fontMatch20[1]) >= 13, `font-size du d20 doit être >= 13, reçu: ${fontMatch20[1]}`);
+  });
+
   it('doit générer un SVG pour les autres types de dés (d4, d6, d10, d12, d20, d100, du, df)', () => {
     const d4 = renderDieSvg('d4', 3);
     assert.ok(d4.includes('polygon points="18,3 33,31 3,31"'));

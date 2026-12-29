@@ -122,10 +122,14 @@ export class RollDiceUseCase {
       description,
     });
 
-    // 2. Génération du contenu HTML du post
-    const postContent = generateDicePostContent(evaluation, description);
+    // 2. Récupération du nom de l'auteur
+    const user = await this.userRepo.findById(dto.userId);
+    const username = user?.username || 'Inconnu';
 
-    // 3. Création du post dans le topic courant (sans user_id / auteur)
+    // 3. Génération du contenu HTML du post
+    const postContent = generateDicePostContent(evaluation, description, username);
+
+    // 4. Création du post dans le topic courant (sans user_id / auteur)
     const postId = await this.forumRepo.createPost({
       topicId: dto.topicId,
       userId: null,

@@ -494,19 +494,22 @@ export function escapeHtml(str: string): string {
  */
 export function generateDicePostContent(
   evaluation: DiceRollEvaluation,
-  description: string
+  description: string,
+  username?: string
 ): string {
   const safeDescription = escapeHtml(description.trim() || 'Jet de dés');
   const safeFormula = escapeHtml(evaluation.formula);
+  const safeUsername = username ? escapeHtml(username) : '';
   const resultDisplay = evaluation.isSuccessCount
     ? `${evaluation.total} succès`
     : `${evaluation.total}`;
 
   return `
 <div class="dice-roll-card p-2 my-2 text-slate-800">
-  <div class="flex items-center gap-2 font-bold text-sm text-indigo-700 pb-2">
+  <div class="flex flex-wrap items-center gap-2 font-bold text-sm text-indigo-700 pb-2">
     <span class="text-base">🎲</span>
     <span>Jet de dés : <span class="text-slate-900 font-semibold">${safeDescription}</span></span>
+    ${safeUsername ? `<span class="text-xs font-normal text-slate-500">— par <span class="font-semibold text-slate-700">${safeUsername}</span></span>` : ''}
   </div>
   
   <div class="mt-3 space-y-2 text-xs text-slate-800">

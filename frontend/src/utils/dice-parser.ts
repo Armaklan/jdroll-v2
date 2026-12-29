@@ -13,12 +13,12 @@ export interface DieInfo {
 /**
  * Calcule la taille de police adaptée selon le nombre de caractères à afficher
  */
-function getFontSize(valStr: string, baseSize: number = 13): number {
+function getFontSize(valStr: string, baseSize: number = 17): number {
   const len = valStr.length;
   if (len <= 1) return baseSize;
-  if (len === 2) return Math.max(baseSize - 2.5, 10);
-  if (len === 3) return Math.max(baseSize - 4.5, 8.5);
-  return Math.max(baseSize - 6, 7.5);
+  if (len === 2) return Math.max(baseSize - 3, 13);
+  if (len === 3) return Math.max(baseSize - 5, 11);
+  return Math.max(baseSize - 7, 9.5);
 }
 
 /**
@@ -35,10 +35,10 @@ export function renderDieSvg(dieType: string, rawValue: string | number): string
     const bg = isSuccess ? '#ECFDF5' : '#F8FAFC';
     const stroke = isSuccess ? '#10B981' : '#94A3B8';
     const textFill = isSuccess ? '#065F46' : '#475569';
-    const fontSize = getFontSize(valStr, 14);
+    const fontSize = getFontSize(valStr, 18);
 
     return `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-7 h-7 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-9 h-9 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
   <rect x="3" y="3" width="30" height="30" rx="8" fill="${bg}" stroke="${stroke}" stroke-width="2"/>
   <rect x="6" y="6" width="24" height="24" rx="5" fill="none" stroke="${stroke}" stroke-opacity="0.3" stroke-width="1"/>
   <text x="18" y="19" text-anchor="middle" dominant-baseline="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="${fontSize}" fill="${textFill}">${valStr}</text>
@@ -67,11 +67,11 @@ export function renderDieSvg(dieType: string, rawValue: string | number): string
       displayVal = '0';
     }
 
-    const fontSize = displayVal === '+' || displayVal === '-' ? 18 : 13;
+    const fontSize = displayVal === '+' || displayVal === '-' ? 22 : 17;
     const yOffset = displayVal === '+' ? 19 : displayVal === '-' ? 18 : 19;
 
     return `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-7 h-7 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-9 h-9 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
   <rect x="3" y="3" width="30" height="30" rx="6" fill="${bg}" stroke="${stroke}" stroke-width="2"/>
   <rect x="6" y="6" width="24" height="24" rx="4" fill="none" stroke="${stroke}" stroke-opacity="0.3" stroke-width="1"/>
   <text x="18" y="${yOffset}" text-anchor="middle" dominant-baseline="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="${fontSize}" fill="${textFill}">${displayVal}</text>
@@ -80,9 +80,9 @@ export function renderDieSvg(dieType: string, rawValue: string | number): string
 
   // 3. Dé à 4 faces (d4 - Triangle)
   if (typeLower === 'd4') {
-    const fontSize = getFontSize(valStr, 12);
+    const fontSize = getFontSize(valStr, 16);
     return `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-7 h-7 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-9 h-9 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
   <polygon points="18,3 33,31 3,31" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" stroke-linejoin="round"/>
   <line x1="18" y1="3" x2="18" y2="22" stroke="#818CF8" stroke-width="1.2" stroke-dasharray="1 1"/>
   <line x1="3" y1="31" x2="18" y2="22" stroke="#818CF8" stroke-width="1.2" stroke-dasharray="1 1"/>
@@ -93,9 +93,9 @@ export function renderDieSvg(dieType: string, rawValue: string | number): string
 
   // 4. Dé à 6 faces (d6 - Cube)
   if (typeLower === 'd6') {
-    const fontSize = getFontSize(valStr, 13.5);
+    const fontSize = getFontSize(valStr, 17);
     return `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-7 h-7 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-9 h-9 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
   <rect x="3" y="3" width="30" height="30" rx="6" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
   <rect x="6" y="6" width="24" height="24" rx="4" fill="none" stroke="#C7D2FE" stroke-width="1"/>
   <text x="18" y="19" text-anchor="middle" dominant-baseline="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="${fontSize}" fill="#312E81">${valStr}</text>
@@ -104,9 +104,9 @@ export function renderDieSvg(dieType: string, rawValue: string | number): string
 
   // 5. Dé à 8 faces (d8 - Octaèdre / Losange)
   if (typeLower === 'd8') {
-    const fontSize = getFontSize(valStr, 13);
+    const fontSize = getFontSize(valStr, 17);
     return `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-7 h-7 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-9 h-9 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
   <polygon points="18,2 33,18 18,34 3,18" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" stroke-linejoin="round"/>
   <line x1="18" y1="2" x2="18" y2="34" stroke="#818CF8" stroke-width="1" stroke-opacity="0.5"/>
   <line x1="3" y1="18" x2="33" y2="18" stroke="#818CF8" stroke-width="1" stroke-opacity="0.5"/>
@@ -116,9 +116,9 @@ export function renderDieSvg(dieType: string, rawValue: string | number): string
 
   // 6. Dé à 10 faces (d10 / d100 - Pentagonal Trapezohedron / Bouclier)
   if (typeLower === 'd10' || typeLower === 'd00' || typeLower === 'd100') {
-    const fontSize = getFontSize(valStr, typeLower === 'd100' ? 10 : 12.5);
+    const fontSize = getFontSize(valStr, typeLower === 'd100' ? 13 : 16);
     return `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-7 h-7 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-9 h-9 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
   <polygon points="18,2 33,12 28,32 8,32 3,12" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" stroke-linejoin="round"/>
   <line x1="18" y1="2" x2="18" y2="20" stroke="#818CF8" stroke-width="1" stroke-opacity="0.5"/>
   <line x1="3" y1="12" x2="18" y2="20" stroke="#818CF8" stroke-width="1" stroke-opacity="0.5"/>
@@ -131,9 +131,9 @@ export function renderDieSvg(dieType: string, rawValue: string | number): string
 
   // 7. Dé à 12 faces (d12 - Dodécaèdre)
   if (typeLower === 'd12') {
-    const fontSize = getFontSize(valStr, 12);
+    const fontSize = getFontSize(valStr, 16);
     return `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-7 h-7 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-9 h-9 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
   <polygon points="18,2 31,7 34,21 25,33 11,33 2,21 5,7" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" stroke-linejoin="round"/>
   <polygon points="18,10 26,16 23,26 13,26 10,16" fill="#E0E7FF" stroke="#818CF8" stroke-width="1"/>
   <text x="18" y="19" text-anchor="middle" dominant-baseline="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="${fontSize}" fill="#312E81">${valStr}</text>
@@ -142,9 +142,9 @@ export function renderDieSvg(dieType: string, rawValue: string | number): string
 
   // 8. Dé à 20 faces (d20 - Icosaèdre)
   if (typeLower === 'd20') {
-    const fontSize = getFontSize(valStr, 12);
+    const fontSize = getFontSize(valStr, 16);
     return `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-7 h-7 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-9 h-9 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
   <polygon points="18,2 32,10 32,26 18,34 4,26 4,10" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" stroke-linejoin="round"/>
   <polygon points="18,8 29,24 7,24" fill="#E0E7FF" stroke="#818CF8" stroke-width="1"/>
   <line x1="18" y1="2" x2="18" y2="8" stroke="#818CF8" stroke-width="1"/>
@@ -158,9 +158,9 @@ export function renderDieSvg(dieType: string, rawValue: string | number): string
   }
 
   // 9. Dé générique (dX - Polyèdre générique)
-  const fontSize = getFontSize(valStr, 12);
+  const fontSize = getFontSize(valStr, 16);
   return `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-7 h-7 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" class="inline-block align-middle mx-0.5 my-0.5 w-9 h-9 select-none filter drop-shadow-xs" role="img" aria-label="${title}" title="${title}">
   <polygon points="18,2 32,9 32,27 18,34 4,27 4,9" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" stroke-linejoin="round"/>
   <line x1="18" y1="2" x2="18" y2="34" stroke="#818CF8" stroke-width="1" stroke-opacity="0.4"/>
   <line x1="4" y1="9" x2="32" y2="27" stroke="#818CF8" stroke-width="1" stroke-opacity="0.4"/>

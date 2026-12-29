@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { RollDiceUseCase } from './roll-dice.usecase.js';
 import { IForumRepository } from '../../repositories/forum.repository.js';
 import { IDicerRepository, DicerRoll } from '../../repositories/dicer.repository.js';
+import { IUserRepository } from '../../repositories/user.repository.js';
 import {
   TopicNotFoundError,
   TopicClosedError,
@@ -15,6 +16,7 @@ describe('RollDiceUseCase', () => {
   let useCase: RollDiceUseCase;
   let mockForumRepo: IForumRepository;
   let mockDicerRepo: IDicerRepository;
+  let mockUserRepo: IUserRepository;
 
   const mockTopic: RawTopicDetail = {
     id: 10,
@@ -135,7 +137,29 @@ describe('RollDiceUseCase', () => {
       isUserTopicCanRead: async () => false,
     };
 
-    useCase = new RollDiceUseCase(mockForumRepo, mockDicerRepo, fixedRng);
+    mockUserRepo = {
+      findById: async (id: number) => {
+        if (id === 1) return { id: 1, username: 'MJ_User', mail: '', avatar: '', description: '', profil: 0, titre: '', subscribe_date: '' };
+        if (id === 2) return { id: 2, username: 'Player_One', mail: '', avatar: '', description: '', profil: 0, titre: '', subscribe_date: '' };
+        if (id === 42) return { id: 42, username: 'GeneralUser', mail: '', avatar: '', description: '', profil: 0, titre: '', subscribe_date: '' };
+        return null;
+      },
+      findByUsernameOrEmail: async () => null,
+      findByUsernames: async () => [],
+      searchByUsername: async () => [],
+      existsByUsernameOrEmail: async () => false,
+      create: async () => { throw new Error('not implemented'); },
+      updateProfile: async () => { throw new Error('not implemented'); },
+      updateNotificationSettings: async () => { throw new Error('not implemented'); },
+      updatePassword: async () => {},
+      updateLastAction: async () => {},
+      findLastActionDateByUser: async () => null,
+      findLatestRegistrations: async () => [],
+      findUpcomingBirthdays: async () => [],
+      findMembersWithAtLeastOnePost: async () => [],
+    };
+
+    useCase = new RollDiceUseCase(mockForumRepo, mockDicerRepo, fixedRng, undefined, mockUserRepo);
   });
 
   it('exécute un jet de dé avec succès, insère dans dicer et crée un post sans user_id en auteur', async () => {
@@ -159,9 +183,22 @@ describe('RollDiceUseCase', () => {
     assert.strictEqual(createdPosts[0].persoId, null);
     assert.ok(createdPosts[0].content.includes('Jet de force'));
     assert.ok(createdPosts[0].content.includes('3d6 + 3'));
+    assert.ok(createdPosts[0].content.includes('Player_One')); // Nom de l'auteur dans le post
 
     assert.strictEqual(updatedLastPosts.get(10), 1);
     assert.strictEqual(readPosts.get('10-2'), 1);
+  });
+
+  it('affiche le nom de l\'auteur dans le contenu du post généré', async () => {
+    await useCase.execute({
+      topicId: 10,
+      userId: 2,
+      formula: '1d20',
+      description: 'Jet de discrétion',
+    });
+
+    assert.strictEqual(createdPosts.length, 1);
+    assert.ok(createdPosts[0].content.includes('Player_One'));
   });
 
   it('permet à n’importe quel utilisateur authentifié de lancer des dés dans le forum général', async () => {
