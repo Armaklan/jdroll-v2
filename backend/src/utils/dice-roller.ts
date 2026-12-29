@@ -218,9 +218,10 @@ function evaluateSingleTerm(
     };
   }
 
-  // 3. Expression de dé simple : 3d6, 4df, 3du, 3d8g2, 3d8l2, 3d10>7, 3d10<7, etc.
-  // Regex : ^(\d+)?d(u|f|\d+)(?:([gl]|>=|<=|>|<|=)(\d+))?$
-  const diceMatch = expr.match(/^(\d+)?d(u|f|\d+)(?:([gl]|>=|<=|>|<|=)(\d+))?$/i);
+  // 3. Expression de dé simple : 3d6, 4df, 3du, 3d8g2, 3d8l2, 3d10>7, 3d10<7, 1d10e, 1d10E, etc.
+  // e : une relance maximum par dé ; E : relances tant que le résultat est maximal.
+  // Regex : ^(\d+)?d(u|f|\d+)(e|E)?(?:([gl]|>=|<=|>|<|=)(\d+))?$
+  const diceMatch = expr.match(/^(\d+)?d(u|f|\d+)(e|E)?(?:([gl]|>=|<=|>|<|=)(\d+))?$/i);
   if (!diceMatch) {
     throw new Error(`Syntaxe de dé non reconnue : "${expr}"`);
   }
@@ -228,8 +229,13 @@ function evaluateSingleTerm(
   const countStr = diceMatch[1];
   const count = countStr ? parseInt(countStr, 10) : 1;
   const dieType = diceMatch[2].toLowerCase();
-  const modifierType = (diceMatch[3] ? diceMatch[3].toLowerCase() : null) as TermEvaluation['modifierType'];
-  const modifierValue = diceMatch[4] ? parseInt(diceMatch[4], 10) : null;
+  const explosionType = diceMatch[3] as 'e' | 'E' | undefined;
+  const modifierType = (diceMatch[4] ? diceMatch[4].toLowerCase() : null) as TermEvaluation['modifierType'];
+  const modifierValue = diceMatch[5] ? parseInt(diceMatch[5], 10) : null;
+
+  if (explosionType && (dieType === 'u' || dieType === 'f')) {
+    throw new Error(`Syntaxe de dé non reconnue : "${expr}"`);
+  }
 
   if (count <= 0 || count > 100) {
     throw new Error(`Le nombre de dés doit être compris entre 1 et 100 (reçu: ${count})`);
@@ -259,12 +265,28 @@ function evaluateSingleTerm(
     if (faces <= 0 || faces > 1000) {
       throw new Error(`Le nombre de faces doit être compris entre 1 et 1000 (reçu: ${faces})`);
     }
-    for (let i = 0; i < count; i++) {
+    const rollDie = (): number => {
+      const value = rollStandardDie(faces, rng);
       rolledDice.push({
         type: 'standard',
         faces,
-        value: rollStandardDie(faces, rng),
+        value,
       });
+      return value;
+    };
+
+    for (let i = 0; i < count; i++) {
+      let value = rollDie();
+      let rerollCount = 0;
+
+      while (
+        explosionType &&
+        value === faces &&
+        (explosionType === 'E' || rerollCount < 1)
+      ) {
+        value = rollDie();
+        rerollCount++;
+      }
     }
   }
 

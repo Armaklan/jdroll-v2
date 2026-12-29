@@ -19,6 +19,20 @@ describe('Dice Roller Engine', () => {
     };
   }
 
+  // Helper fini : un tirage supplémentaire inattendu fait échouer le test au lieu de boucler.
+  function createFiniteSequenceRng(sequence: number[]) {
+    let index = 0;
+    return {
+      rng: () => {
+        if (index >= sequence.length) {
+          throw new Error('Trop de tirages pour la séquence déterministe');
+        }
+        return sequence[index++];
+      },
+      getCalls: () => index,
+    };
+  }
+
   describe('Fonctions de tirage de base', () => {
     it('rollStandardDie doit retourner des valeurs entre 1 et N', () => {
       // Pour un d6 :
@@ -185,6 +199,42 @@ describe('Dice Roller Engine', () => {
         res.terms[0].keptDice?.map((d) => d.value),
         [3]
       );
+    });
+
+    it('1d10e : ne relance pas un dé qui n’atteint pas le maximum', () => {
+      const { rng, getCalls } = createFiniteSequenceRng([0.2]);
+      const res = evaluateDiceFormula('1d10e', 'Test explosion limitée', rng);
+
+      assert.strictEqual(res.total, 3);
+      assert.deepStrictEqual(res.terms[0].dice.map((d) => d.value), [3]);
+      assert.strictEqual(getCalls(), 1);
+    });
+
+    it('1d10e : relance une seule fois et ajoute le nouveau résultat, même sur un nouveau maximum', () => {
+      const { rng, getCalls } = createFiniteSequenceRng([0.99, 0.99]);
+      const res = evaluateDiceFormula('1d10e', 'Test explosion limitée', rng);
+
+      assert.strictEqual(res.total, 20);
+      assert.deepStrictEqual(res.terms[0].dice.map((d) => d.value), [10, 10]);
+      assert.strictEqual(getCalls(), 2);
+    });
+
+    it('1d10E : relance et ajoute le résultat tant que le dé indique le maximum', () => {
+      const { rng, getCalls } = createFiniteSequenceRng([0.99, 0.99, 0.99, 0.2]);
+      const res = evaluateDiceFormula('1d10E', 'Test explosion illimitée', rng);
+
+      assert.strictEqual(res.total, 33);
+      assert.deepStrictEqual(res.terms[0].dice.map((d) => d.value), [10, 10, 10, 3]);
+      assert.strictEqual(getCalls(), 4);
+    });
+
+    it('2d10e : chaque dé peut exploser une fois indépendamment des autres', () => {
+      const { rng, getCalls } = createFiniteSequenceRng([0.99, 0.2, 0.99, 0.99]);
+      const res = evaluateDiceFormula('2d10e', 'Test explosions multiples', rng);
+
+      assert.strictEqual(res.total, 33);
+      assert.deepStrictEqual(res.terms[0].dice.map((d) => d.value), [10, 3, 10, 10]);
+      assert.strictEqual(getCalls(), 4);
     });
 
     it('Gère les soustractions et combinaisons : 3d6 - 2 + 1d4', () => {
