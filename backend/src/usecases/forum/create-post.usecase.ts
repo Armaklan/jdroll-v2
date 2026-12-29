@@ -15,6 +15,7 @@ export interface CreatePostDTO {
   content: string;
   persoId?: number | null;
   userProfil?: number;
+  editor?: number;
 }
 
 export class CreatePostUseCase {
@@ -109,7 +110,7 @@ export class CreatePostUseCase {
       userId: dto.userId,
       persoId: finalPersoId,
       content: dto.content,
-      editor: 0,
+      editor: dto.editor === 1 ? 1 : 0,
     });
 
     await this.forumRepo.updateTopicLastPost(dto.topicId, postId);

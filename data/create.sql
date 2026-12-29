@@ -222,7 +222,8 @@ CREATE TABLE `draft` (
                          `topic_id` int(10) UNSIGNED NOT NULL,
                          `user_id` int(10) UNSIGNED DEFAULT NULL,
                          `perso_id` int(10) UNSIGNED DEFAULT NULL,
-                         `content` longtext COLLATE utf8_unicode_ci NOT NULL
+                         `content` longtext COLLATE utf8_unicode_ci NOT NULL,
+                         `editor` int(1) NOT NULL DEFAULT '0'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
 
 -- --------------------------------------------------------
@@ -522,6 +523,7 @@ CREATE TABLE `user` (
                         `profil` int(11) DEFAULT '0',
                         `subscribe_date` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         `birthDate` date DEFAULT NULL,
+                        `default_editor` varchar(20) COLLATE utf8_unicode_ci NOT NULL DEFAULT 'wysiwyg',
                         `reinitDate` datetime DEFAULT NULL,
                         `reinitAlea` varchar(50) COLLATE utf8_unicode_ci DEFAULT NULL,
                         `titre` varchar(300) COLLATE utf8_unicode_ci NOT NULL,

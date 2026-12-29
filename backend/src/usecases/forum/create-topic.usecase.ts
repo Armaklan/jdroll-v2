@@ -17,6 +17,7 @@ export interface CreateTopicInput {
   canReadUserIds?: number[];
   isClosed?: boolean;
   firstPostContent?: string;
+  firstPostEditor?: number;
   persoId?: number | null;
 }
 
@@ -101,7 +102,7 @@ export class CreateTopicUseCase {
         userId: input.userId,
         persoId: input.persoId ?? null,
         content: input.firstPostContent.trim(),
-        editor: 0,
+        editor: input.firstPostEditor === 1 ? 1 : 0,
       });
 
       await this.forumRepo.updateTopicLastPost(topicId, createdPostId);

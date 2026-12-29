@@ -15,6 +15,7 @@ export interface UpdatePostDTO {
   userProfil?: number;
   content: string;
   persoId?: number | null;
+  editor?: number;
 }
 
 export class UpdatePostUseCase {
@@ -108,6 +109,7 @@ export class UpdatePostUseCase {
     await this.forumRepo.updatePost(dto.postId, {
       content: dto.content,
       persoId: finalPersoId,
+      ...(dto.editor !== undefined ? { editor: dto.editor === 1 ? 1 : 0 } : {}),
     });
 
     const updatedPost = await this.forumRepo.getPostById(dto.postId, dto.userId);

@@ -111,7 +111,7 @@ describe('CreatePostUseCase', () => {
           topicId: found.topicId,
           content: found.content,
           createDate: new Date().toISOString(),
-          editor: 0,
+          editor: found.editor ?? 0,
           user: {
             id: found.userId,
             username: found.userId === 1 ? 'MJ_User' : `Player_${found.userId}`,
@@ -199,6 +199,19 @@ describe('CreatePostUseCase', () => {
     assert.equal(updatedLastPosts.get(10), post.id);
     assert.equal(readPosts.get('10_2'), post.id);
     assert.deepEqual(deletedDrafts, [{ topicId: 10, userId: 2 }]);
+  });
+
+  it('enregistre un message Markdown avec son mode éditeur', async () => {
+    const post = await useCase.execute({
+      topicId: 10,
+      userId: 2,
+      content: '**Message Markdown**',
+      editor: 1,
+    });
+
+    assert.equal(post.content, '**Message Markdown**');
+    assert.equal(post.editor, 1);
+    assert.equal(createdPosts[0].editor, 1);
   });
 
   it("permet au MJ de poster avec n'importe quel personnage (PNJ ou PJ de la campagne)", async () => {

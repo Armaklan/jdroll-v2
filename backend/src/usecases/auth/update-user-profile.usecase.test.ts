@@ -124,6 +124,21 @@ describe('UpdateUserProfileUseCase', () => {
     assert.equal(result.description, 'old description'); // unchanged
   });
 
+  it('should update the default editor mode', async () => {
+    const repo = new InMemoryUserRepository();
+    const useCase = new UpdateUserProfileUseCase(repo);
+    const createdUser = await repo.create({
+      username: 'markdown-user',
+      mail: 'markdown@example.com',
+      passwordHash: 'hashed',
+    });
+
+    const result = await useCase.execute(createdUser.id, { defaultEditor: 'markdown' });
+
+    assert.equal(result.defaultEditor, 'markdown');
+    assert.equal(result.mail, 'markdown@example.com');
+  });
+
   it('should not update titre when provided (titre is admin-only)', async () => {
     const repo = new InMemoryUserRepository();
     const useCase = new UpdateUserProfileUseCase(repo);

@@ -198,5 +198,13 @@ describe('Frontend BBCode & Message Parser', () => {
       assert.ok(result.includes('d20 ( 15 )'));
       assert.ok(!result.includes('<svg'));
     });
+
+    it('considère editor comme une préférence d interface et non comme un format Markdown', () => {
+      const input = '<p>**gras** et !!dialogue!!</p>';
+      const result = parseMessageContent(input, { editor: 1, parseDice: false });
+      assert.ok(result.includes('**gras** et !!dialogue!!'));
+      assert.ok(!result.includes('<strong>gras</strong>'));
+      assert.ok(!result.includes('class="dialogue"'));
+    });
   });
 });

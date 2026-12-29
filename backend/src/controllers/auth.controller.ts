@@ -31,11 +31,12 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-const updateProfileSchema = z.object({
+export const updateProfileSchema = z.object({
   mail: z.string().email().optional(),
   avatar: z.string().optional(),
   description: z.string().optional(),
   birthDate: z.string().nullable().optional(),
+  defaultEditor: z.enum(['wysiwyg', 'markdown']).optional(),
 });
 
 const updateNotificationSettingsSchema = z.object({

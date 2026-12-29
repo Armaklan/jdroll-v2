@@ -410,6 +410,7 @@ class MockForumRepository implements IForumRepository {
         userId: 2,
         persoId: 1,
         content: '<p>Brouillon test</p>',
+        editor: 1,
       };
     }
     return null;
@@ -1098,6 +1099,19 @@ describe('ForumQueries', () => {
     const result = await queries.getCampaignForum(1);
 
     assert.equal(result.currentAbsences, undefined);
+  });
+
+  describe('Brouillon de message', () => {
+    it('conserve le mode éditeur dans la projection API du brouillon', async () => {
+      const campaignRepo = new MockCampaignRepository(mockCampaign);
+      const forumRepo = new MockForumRepository(mockSections, mockTopic, 0, null);
+      const queries = new ForumQueries(campaignRepo, forumRepo, new MockAbsenceRepository(), stubPermissions());
+
+      const result = await queries.getTopicPosts(101, 1, 2);
+
+      assert.equal(result.draft?.content, '<p>Brouillon test</p>');
+      assert.equal(result.draft?.editor, 1);
+    });
   });
 
   describe('MJ Assistant (feature flip assistant-mj)', () => {

@@ -177,23 +177,28 @@ const createPostParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
 
-const createPostBodySchema = z.object({
+const editorModeSchema = z.union([z.literal(0), z.literal(1)]);
+
+export const createPostBodySchema = z.object({
   content: z.string().min(1, 'Le message ne peut pas être vide'),
   persoId: z.number().int().positive().nullable().optional(),
+  editor: editorModeSchema.optional(),
 });
 
-const saveDraftBodySchema = z.object({
+export const saveDraftBodySchema = z.object({
   content: z.string().optional().default(''),
   persoId: z.coerce.number().int().positive().nullable().optional(),
+  editor: editorModeSchema.optional(),
 });
 
 const updatePostParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
 
-const updatePostBodySchema = z.object({
+export const updatePostBodySchema = z.object({
   content: z.string().min(1, 'Le message ne peut pas être vide'),
   persoId: z.number().int().positive().nullable().optional(),
+  editor: editorModeSchema.optional(),
 });
 
 const deletePostParamsSchema = z.object({
@@ -229,13 +234,14 @@ const createTopicParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
 
-const createTopicBodySchema = z.object({
+export const createTopicBodySchema = z.object({
   title: z.string().min(1, 'Le titre du sujet est requis'),
   stickable: z.boolean().optional(),
   isPrivate: z.union([z.boolean(), z.coerce.number().int().min(0).max(2)]).optional(),
   canReadUserIds: z.array(z.coerce.number().int().positive()).optional(),
   isClosed: z.boolean().optional(),
   firstPostContent: z.string().optional(),
+  firstPostEditor: editorModeSchema.optional(),
   persoId: z.number().int().positive().nullable().optional(),
 });
 
@@ -999,7 +1005,7 @@ export class CampaignController {
 
     const user = request.user as JWTPayload;
     const { id: topicId } = parseParams.data;
-    const { content, persoId } = parseBody.data;
+    const { content, persoId, editor } = parseBody.data;
 
     try {
       const post = await this.createPostUseCaseService.execute({
@@ -1008,6 +1014,7 @@ export class CampaignController {
         content,
         persoId: persoId ?? null,
         userProfil: user.profil,
+        editor,
       });
 
       return reply.status(201).send({ post });
@@ -1052,7 +1059,7 @@ export class CampaignController {
 
     const user = request.user as JWTPayload;
     const { id: topicId } = parseParams.data;
-    const { content, persoId } = parseBody.data;
+    const { content, persoId, editor } = parseBody.data;
 
     try {
       const draft = await this.saveDraftUseCaseService.execute({
@@ -1060,6 +1067,7 @@ export class CampaignController {
         userId: user.id,
         content: content ?? '',
         persoId: persoId ?? null,
+        editor,
       });
 
       return reply.status(200).send({ draft });
@@ -1136,7 +1144,7 @@ export class CampaignController {
 
     const user = request.user as JWTPayload;
     const { id: postId } = parseParams.data;
-    const { content, persoId } = parseBody.data;
+    const { content, persoId, editor } = parseBody.data;
 
     try {
       const post = await this.updatePostUseCaseService.execute({
@@ -1145,6 +1153,7 @@ export class CampaignController {
         userProfil: user.profil,
         content,
         persoId,
+        editor,
       });
 
       return reply.status(200).send({ post });
@@ -1414,7 +1423,7 @@ export class CampaignController {
 
     const user = request.user as JWTPayload;
     const { id: sectionId } = parseParams.data;
-    const { title, stickable, isPrivate, canReadUserIds, isClosed, firstPostContent, persoId } = parseBody.data;
+    const { title, stickable, isPrivate, canReadUserIds, isClosed, firstPostContent, firstPostEditor, persoId } = parseBody.data;
 
     try {
       const topic = await this.createTopicUseCaseService.execute({
@@ -1427,6 +1436,7 @@ export class CampaignController {
         canReadUserIds,
         isClosed,
         firstPostContent,
+        firstPostEditor,
         persoId,
       });
 

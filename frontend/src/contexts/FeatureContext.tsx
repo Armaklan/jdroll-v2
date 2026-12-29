@@ -15,7 +15,9 @@ const FeatureContext = createContext<FeatureContextType | undefined>(undefined);
 export const FeatureProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated } = useAuth();
   const [features, setFeatures] = useState<FeatureFlip[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  // Évite de conclure « flag absent » pendant le premier chargement : les
+  // éditeurs doivent attendre la réponse avant d'appliquer leur mode de repli.
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const refreshFeatures = useCallback(async () => {
     setIsLoading(true);
@@ -35,6 +37,7 @@ export const FeatureProvider: React.FC<{ children: React.ReactNode }> = ({ child
       refreshFeatures();
     } else {
       setFeatures([]);
+      setIsLoading(false);
     }
   }, [isAuthenticated, refreshFeatures]);
 

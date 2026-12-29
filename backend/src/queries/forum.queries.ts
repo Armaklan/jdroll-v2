@@ -369,6 +369,7 @@ export class ForumQueries {
             userId: draft.userId,
             persoId: draft.persoId,
             content: draft.content,
+            editor: draft.editor ?? 0,
           }
         : null,
       dialogueColor: topic.dialogueColor || null,

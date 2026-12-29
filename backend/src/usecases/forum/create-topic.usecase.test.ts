@@ -121,6 +121,20 @@ describe('CreateTopicUseCase', () => {
     assert.equal(lastPosts.get(1), 1);
   });
 
+  it('conserve le mode Markdown du premier message', async () => {
+    const result = await useCase.execute({
+      sectionId: 1,
+      userId: 10,
+      title: 'Chapitre Markdown',
+      firstPostContent: '**Bienvenue**',
+      firstPostEditor: 1,
+    });
+
+    assert.equal(result.postId, 1);
+    assert.equal(createdPosts[0].content, '**Bienvenue**');
+    assert.equal(createdPosts[0].editor, 1);
+  });
+
   it('interdit la création de topic dans une campagne si l utilisateur n est pas le MJ', async () => {
     await assert.rejects(
       async () => {

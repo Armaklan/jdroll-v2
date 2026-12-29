@@ -72,6 +72,7 @@ describe('SaveDraftUseCase', () => {
           userId: data.userId,
           persoId: data.persoId ?? null,
           content: data.content,
+          editor: data.editor ?? 0,
         };
         if (existingIdx >= 0) {
           savedDrafts[existingIdx] = draft;
@@ -145,6 +146,19 @@ describe('SaveDraftUseCase', () => {
     assert.equal(draft?.persoId, 50);
     assert.equal(draft?.userId, 2);
     assert.equal(draft?.topicId, 10);
+  });
+
+  it('conserve le mode Markdown du brouillon', async () => {
+    const draft = await useCase.execute({
+      topicId: 10,
+      userId: 2,
+      content: '**Brouillon Markdown**',
+      editor: 1,
+    });
+
+    assert.ok(draft);
+    assert.equal(draft.editor, 1);
+    assert.equal(savedDrafts[0].editor, 1);
   });
 
   it('supprime le brouillon si le contenu est vide', async () => {

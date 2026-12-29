@@ -10,6 +10,10 @@ import {
 } from '../types/campaign';
 import {AppView} from '../components/Navbar';
 import {useAuth} from '../contexts/AuthContext';
+import {useFeatures} from '../contexts/FeatureContext';
+import type {EditorMode} from '../types/auth';
+import {PostEditor} from '../components/PostEditor';
+import { editorModeToNumber } from '../utils/editor-mode';
 import {DiceTowerModal} from '../components/DiceTowerModal';
 import {CampaignHeader} from '../components/CampaignHeader';
 import {CampaignFooter} from '../components/CampaignFooter';
@@ -63,6 +67,9 @@ export const CampaignForumPage: React.FC<CampaignForumPageProps> = ({
   const effectiveCampaignId = campaignId ?? (params.campaignId ? Number(params.campaignId) : 0);
 
   const { user } = useAuth();
+  const { isFeatureEnabled } = useFeatures();
+  const preferredEditorMode: EditorMode =
+    isFeatureEnabled('markdown-editor') && user?.defaultEditor === 'markdown' ? 'markdown' : 'wysiwyg';
   const [forumData, setForumData] = useState<CampaignForumData | null>(null);
   const [participants, setParticipants] = useState<CampaignParticipant[]>([]);
   const [pendingParticipants, setPendingParticipants] = useState<CampaignParticipant[]>([]);
@@ -170,6 +177,7 @@ export const CampaignForumPage: React.FC<CampaignForumPageProps> = ({
   const [newTopicCanReadUserIds, setNewTopicCanReadUserIds] = useState<number[]>([]);
   const [newTopicIsClosed, setNewTopicIsClosed] = useState<boolean>(false);
   const [newTopicFirstPost, setNewTopicFirstPost] = useState<string>('');
+  const [newTopicFirstPostEditorMode, setNewTopicFirstPostEditorMode] = useState<EditorMode>('wysiwyg');
   const [isSubmittingTopic, setIsSubmittingTopic] = useState<boolean>(false);
   const [topicModalError, setTopicModalError] = useState<string | null>(null);
 
@@ -405,6 +413,7 @@ export const CampaignForumPage: React.FC<CampaignForumPageProps> = ({
     setNewTopicCanReadUserIds([]);
     setNewTopicIsClosed(false);
     setNewTopicFirstPost('');
+    setNewTopicFirstPostEditorMode(preferredEditorMode);
     setTopicModalError(null);
     setIsCreateTopicOpen(true);
   };
@@ -431,6 +440,7 @@ export const CampaignForumPage: React.FC<CampaignForumPageProps> = ({
         canReadUserIds: newTopicIsPrivate === 1 ? newTopicCanReadUserIds : undefined,
         isClosed: newTopicIsClosed,
         firstPostContent: newTopicFirstPost.trim() || undefined,
+        firstPostEditor: editorModeToNumber(newTopicFirstPostEditorMode),
       });
 
       await fetchForum();
@@ -2082,12 +2092,25 @@ export const CampaignForumPage: React.FC<CampaignForumPageProps> = ({
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Premier message (optionnel)
                 </label>
-                <textarea
+                <PostEditor
                   value={newTopicFirstPost}
-                  onChange={(e) => setNewTopicFirstPost(e.target.value)}
+                  onChange={setNewTopicFirstPost}
+                  mode={newTopicFirstPostEditorMode}
+                  onModeChange={setNewTopicFirstPostEditorMode}
+                  testId="new-topic-editor"
+                  previewOptions={{
+                    currentUser: user,
+                    isMj,
+                    authorUserId: user?.id,
+                    campaignId: effectiveCampaignId,
+                  }}
                   placeholder="Écrivez le message d'ouverture du sujet..."
-                  rows={4}
-                  className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 resize-y"
+                  minHeight="180px"
+                  campaignId={effectiveCampaignId}
+                  onUploadImage={async (file: File) => {
+                    const response = await campaignsApi.uploadCampaignImage(effectiveCampaignId, file);
+                    return response.url;
+                  }}
                 />
               </div>
 

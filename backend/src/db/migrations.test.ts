@@ -159,6 +159,18 @@ describe('dossier des migrations du projet', () => {
     assert.match(statements, /LEFT JOIN `feedback_tag_assignment` a ON a.feedback_id = f.id/);
     assert.match(statements, /WHERE a.feedback_id IS NULL/);
   });
+  it('définit la migration 19 (markdown_editor) : préférence utilisateur, brouillons et feature flip', () => {
+    const migration = loadMigrations().find((m: Migration) => m.id === 19);
+
+    assert.ok(migration, 'la migration 19 doit exister');
+    assert.equal(migration!.name, 'markdown_editor');
+    const statements = migration!.statements.join('\n');
+    assert.match(statements, /ALTER TABLE `user`\s+ADD COLUMN `default_editor` varchar\(20\) NOT NULL DEFAULT 'wysiwyg'/);
+    assert.match(statements, /ALTER TABLE `draft`\s+ADD COLUMN `editor` int\(1\) NOT NULL DEFAULT '0'/);
+    assert.match(statements, /INSERT INTO `feature_flip`/);
+    assert.match(statements, /'markdown-editor'/);
+    assert.match(statements, /WHERE NOT EXISTS \(SELECT 1 FROM `feature_flip` WHERE `name` = 'markdown-editor'\)/);
+  });
 });
 
 describe('runMigrations', () => {

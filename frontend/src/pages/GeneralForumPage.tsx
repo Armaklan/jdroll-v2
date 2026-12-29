@@ -4,9 +4,12 @@ import { campaignsApi } from '../api/campaigns';
 import { GeneralForumData, ForumSectionSummary, ForumTopicSummary } from '../types/campaign';
 import { AppView, viewToPath } from '../components/Navbar';
 import { useAuth } from '../contexts/AuthContext';
+import { useFeatures } from '../contexts/FeatureContext';
+import type { EditorMode } from '../types/auth';
 import { isUserAdmin } from '../utils/user';
 import { UserPseudoLink } from '../components/UserPseudoLink';
-import { WysiwygEditor } from '../components/WysiwygEditor';
+import { PostEditor } from '../components/PostEditor';
+import { editorModeToNumber } from '../utils/editor-mode';
 import { formatDate } from '../utils/date';
 import { retryWithServiceWorkerRefresh } from '../utils/service-worker';
 import {
@@ -45,6 +48,9 @@ export const GeneralForumPage: React.FC<GeneralForumPageProps> = ({
 }) => {
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
+  const { isFeatureEnabled } = useFeatures();
+  const preferredEditorMode: EditorMode =
+    isFeatureEnabled('markdown-editor') && user?.defaultEditor === 'markdown' ? 'markdown' : 'wysiwyg';
   const isAdmin = isUserAdmin(user?.profil);
 
   const [forumData, setForumData] = useState<GeneralForumData | null>(null);
@@ -105,6 +111,7 @@ export const GeneralForumPage: React.FC<GeneralForumPageProps> = ({
   const [newTopicStickable, setNewTopicStickable] = useState<boolean>(false);
   const [newTopicIsClosed, setNewTopicIsClosed] = useState<boolean>(false);
   const [newTopicFirstPost, setNewTopicFirstPost] = useState<string>('');
+  const [newTopicFirstPostEditorMode, setNewTopicFirstPostEditorMode] = useState<EditorMode>('wysiwyg');
   const [isSubmittingTopic, setIsSubmittingTopic] = useState<boolean>(false);
   const [topicModalError, setTopicModalError] = useState<string | null>(null);
 
@@ -357,6 +364,7 @@ export const GeneralForumPage: React.FC<GeneralForumPageProps> = ({
     setNewTopicStickable(false);
     setNewTopicIsClosed(false);
     setNewTopicFirstPost('');
+    setNewTopicFirstPostEditorMode(preferredEditorMode);
     setTopicModalError(null);
     setIsCreateTopicOpen(true);
   };
@@ -381,6 +389,7 @@ export const GeneralForumPage: React.FC<GeneralForumPageProps> = ({
         stickable: isAdmin ? newTopicStickable : false,
         isClosed: isAdmin ? newTopicIsClosed : false,
         firstPostContent: newTopicFirstPost.trim() || undefined,
+        firstPostEditor: editorModeToNumber(newTopicFirstPostEditorMode),
       });
 
       setIsCreateTopicOpen(false);
@@ -1607,9 +1616,13 @@ export const GeneralForumPage: React.FC<GeneralForumPageProps> = ({
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Premier message (optionnel)
                 </label>
-                <WysiwygEditor
+                <PostEditor
                   value={newTopicFirstPost}
                   onChange={setNewTopicFirstPost}
+                  mode={newTopicFirstPostEditorMode}
+                  onModeChange={setNewTopicFirstPostEditorMode}
+                  testId="new-topic-editor"
+                  previewOptions={{ currentUser: user, authorUserId: user?.id }}
                   placeholder="Rédigez le premier message du sujet..."
                   minHeight="180px"
                 />

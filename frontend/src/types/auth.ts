@@ -1,3 +1,5 @@
+export type EditorMode = 'wysiwyg' | 'markdown';
+
 export interface User {
   id: number;
   username: string;
@@ -8,6 +10,7 @@ export interface User {
   titre: string;
   subscribe_date?: string;
   birthDate?: string | null;
+  defaultEditor?: EditorMode;
   notif_mp?: number;
   notif_inscription?: number;
   notif_perso?: number;
@@ -25,6 +28,7 @@ export interface UpdateProfileData {
   avatar?: string;
   description?: string;
   birthDate?: string | null;
+  defaultEditor?: EditorMode;
 }
 
 export interface NotificationSettings {

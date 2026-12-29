@@ -555,7 +555,7 @@ export const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
 
     const range = selection.getRangeAt(0);
 
-    const RP_CLASSES = ['dialogue', 'pensee', 'rp1', 'rp2', 'hrp'];
+    const RP_CLASSES = ['dialogue', 'pensee', 'rp1', 'rp2', 'rp3', 'hrp'];
     const isTargetRpClass = RP_CLASSES.includes(className);
 
     // Fonction d'aide pour déplier un élément et récupérer ses enfants
@@ -1482,6 +1482,21 @@ export const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
             />
             <span className="font-bold text-xs" style={{ color: 'var(--rp2-color, #5EFF6C)' }}>
               RP2
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => wrapSelectionWithClass('rp3')}
+            disabled={disabled || isSourceMode}
+            title="RP 3 (<span class='rp3'>)"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-200 text-slate-700 text-xs font-semibold disabled:opacity-40 transition cursor-pointer"
+          >
+            <span
+              className="w-2 h-2 rounded-full inline-block"
+              style={{ backgroundColor: 'var(--rp3-color, #D946EF)' }}
+            />
+            <span className="font-bold text-xs" style={{ color: 'var(--rp3-color, #D946EF)' }}>
+              RP3
             </span>
           </button>
           <button

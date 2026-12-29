@@ -34,7 +34,7 @@ export interface IUserPasswordResetRepository {
 export class MysqlUserRepository implements IUserRepository {
   async findById(id: number): Promise<User | null> {
     const user = await queryOne<User>(
-      `SELECT id, username, mail, avatar, description, profil, titre, subscribe_date, birthDate, notif_mp, notif_inscription, notif_perso, notif_message, notif_chat, mail_mp, mail_inscription, mail_perso, mail_message, mail_chat
+      `SELECT id, username, mail, avatar, description, profil, titre, subscribe_date, birthDate, default_editor AS defaultEditor, notif_mp, notif_inscription, notif_perso, notif_message, notif_chat, mail_mp, mail_inscription, mail_perso, mail_message, mail_chat
        FROM user
        WHERE id = ?
        LIMIT 1`,
@@ -45,7 +45,7 @@ export class MysqlUserRepository implements IUserRepository {
 
   async findByUsernameOrEmail(identifier: string): Promise<UserWithPassword | null> {
     const user = await queryOne<UserWithPassword>(
-      `SELECT id, username, mail, password, avatar, description, profil, titre, subscribe_date, birthDate, notif_mp, notif_inscription, notif_perso, notif_message, notif_chat, mail_mp, mail_inscription, mail_perso, mail_message, mail_chat
+      `SELECT id, username, mail, password, avatar, description, profil, titre, subscribe_date, birthDate, default_editor AS defaultEditor, notif_mp, notif_inscription, notif_perso, notif_message, notif_chat, mail_mp, mail_inscription, mail_perso, mail_message, mail_chat
        FROM user
        WHERE username = ? OR mail = ?
        LIMIT 1`,
@@ -58,7 +58,7 @@ export class MysqlUserRepository implements IUserRepository {
     if (usernames.length === 0) return [];
     const placeholders = usernames.map(() => '?').join(',');
     return query<User>(
-      `SELECT id, username, mail, avatar, description, profil, titre, subscribe_date, birthDate, notif_mp, notif_inscription, notif_perso, notif_message, notif_chat, mail_mp, mail_inscription, mail_perso, mail_message, mail_chat
+      `SELECT id, username, mail, avatar, description, profil, titre, subscribe_date, birthDate, default_editor AS defaultEditor, notif_mp, notif_inscription, notif_perso, notif_message, notif_chat, mail_mp, mail_inscription, mail_perso, mail_message, mail_chat
        FROM user
        WHERE username IN (${placeholders})`,
       usernames
@@ -124,6 +124,10 @@ export class MysqlUserRepository implements IUserRepository {
     if (data.titre !== undefined) {
       updates.push('titre = ?');
       params.push(data.titre);
+    }
+    if (data.defaultEditor !== undefined) {
+      updates.push('default_editor = ?');
+      params.push(data.defaultEditor);
     }
     if (data.birthDate !== undefined) {
       updates.push('birthDate = ?');

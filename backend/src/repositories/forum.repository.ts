@@ -52,7 +52,7 @@ export interface IForumRepository {
   setTopicCanReadUsers(topicId: number, userIds: number[]): Promise<void>;
   isUserTopicCanRead(topicId: number, userId: number): Promise<boolean>;
   findDraft(topicId: number, userId: number): Promise<TopicDraft | null>;
-  saveDraft(data: { topicId: number; userId: number; persoId?: number | null; content: string }): Promise<TopicDraft>;
+  saveDraft(data: { topicId: number; userId: number; persoId?: number | null; content: string; editor?: number }): Promise<TopicDraft>;
   deleteDraft(topicId: number, userId: number): Promise<void>;
   searchCampaignTopics(campaignId: number, queryText: string, userId?: number, isMj?: boolean): Promise<{ id: number; sectionId: number; sectionTitle: string; title: string; isPrivate: number }[]>;
 }
@@ -1150,7 +1150,8 @@ export class MysqlForumRepository implements IForumRepository {
         topic_id AS topicId,
         user_id AS userId,
         perso_id AS persoId,
-        content
+        content,
+        editor
       FROM draft
       WHERE topic_id = ? AND user_id = ?
       LIMIT 1
@@ -1158,12 +1159,13 @@ export class MysqlForumRepository implements IForumRepository {
     return queryOne<TopicDraft>(sql, [topicId, userId]);
   }
 
-  async saveDraft(data: { topicId: number; userId: number; persoId?: number | null; content: string }): Promise<TopicDraft> {
+  async saveDraft(data: { topicId: number; userId: number; persoId?: number | null; content: string; editor?: number }): Promise<TopicDraft> {
+    const editor = data.editor === 1 ? 1 : 0;
     const existing = await this.findDraft(data.topicId, data.userId);
     if (existing) {
       await execute(
-        `UPDATE draft SET content = ?, perso_id = ? WHERE topic_id = ? AND user_id = ?`,
-        [data.content, data.persoId ?? null, data.topicId, data.userId]
+        `UPDATE draft SET content = ?, perso_id = ?, editor = ? WHERE topic_id = ? AND user_id = ?`,
+        [data.content, data.persoId ?? null, editor, data.topicId, data.userId]
       );
       return {
         id: existing.id,
@@ -1171,14 +1173,16 @@ export class MysqlForumRepository implements IForumRepository {
         userId: data.userId,
         persoId: data.persoId ?? null,
         content: data.content,
+        editor,
       };
     } else {
-      const insertSql = `INSERT INTO draft (topic_id, user_id, perso_id, content) VALUES (?, ?, ?, ?)`;
+      const insertSql = `INSERT INTO draft (topic_id, user_id, perso_id, content, editor) VALUES (?, ?, ?, ?, ?)`;
       const result = await execute(insertSql, [
         data.topicId,
         data.userId,
         data.persoId ?? null,
         data.content,
+        editor,
       ]);
       return {
         id: result.insertId,
@@ -1186,6 +1190,7 @@ export class MysqlForumRepository implements IForumRepository {
         userId: data.userId,
         persoId: data.persoId ?? null,
         content: data.content,
+        editor,
       };
     }
   }

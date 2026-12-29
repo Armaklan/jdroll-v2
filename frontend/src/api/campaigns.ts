@@ -347,22 +347,24 @@ export const campaignsApi = {
     return request<TopicDetail>(url);
   },
 
-  async createPost(topicId: number, content: string, persoId?: number | null) {
+  async createPost(topicId: number, content: string, persoId?: number | null, editor: 0 | 1 = 0) {
     return request<{ post: any }>(`/api/topics/${topicId}/posts`, {
       method: 'POST',
       body: JSON.stringify({
         content,
         persoId: persoId ?? null,
+        editor,
       }),
     });
   },
 
-  async saveDraft(topicId: number, content: string, persoId?: number | null) {
+  async saveDraft(topicId: number, content: string, persoId?: number | null, editor: 0 | 1 = 0) {
     return request<{ draft: any }>(`/api/topics/${topicId}/draft`, {
       method: 'PUT',
       body: JSON.stringify({
         content,
         persoId: persoId ?? null,
+        editor,
       }),
     });
   },
@@ -373,7 +375,7 @@ export const campaignsApi = {
     });
   },
 
-  async updatePost(postId: number, data: { content: string; persoId?: number | null }) {
+  async updatePost(postId: number, data: { content: string; persoId?: number | null; editor?: 0 | 1 }) {
     return request<{ post: any }>(`/api/posts/${postId}`, {
       method: 'PUT',
       body: JSON.stringify(data),
@@ -464,6 +466,7 @@ export const campaignsApi = {
     canReadUserIds?: number[];
     isClosed?: boolean;
     firstPostContent?: string;
+    firstPostEditor?: 0 | 1;
     persoId?: number | null;
   }) {
     return request<{ topic: any }>(`/api/sections/${sectionId}/topics`, {

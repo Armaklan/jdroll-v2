@@ -67,6 +67,7 @@ describe('UpdatePostUseCase', () => {
     userId: number;
     persoId: number | null;
     content: string;
+    editor?: number;
   }> = new Map();
 
   beforeEach(() => {
@@ -136,7 +137,7 @@ describe('UpdatePostUseCase', () => {
           topicId: found.topicId,
           content: found.content,
           createDate: new Date().toISOString(),
-          editor: 0,
+          editor: found.editor ?? 0,
           user: {
             id: found.userId,
             username: found.userId === 1 ? 'MJ_User' : `Player_${found.userId}`,
@@ -162,6 +163,7 @@ describe('UpdatePostUseCase', () => {
         if (found) {
           if (data.content !== undefined) found.content = data.content;
           if (data.persoId !== undefined) found.persoId = data.persoId;
+          if (data.editor !== undefined) found.editor = data.editor;
         }
       },
       deletePost: async (postId) => {
@@ -210,6 +212,19 @@ describe('UpdatePostUseCase', () => {
 
     assert.equal(updated.content, 'Contenu modifié par le joueur');
     assert.equal(postsStore.get(101)?.content, 'Contenu modifié par le joueur');
+  });
+
+  it('enregistre le changement de mode lors de la modification', async () => {
+    const updated = await useCase.execute({
+      postId: 101,
+      userId: 2,
+      content: '**Contenu Markdown**',
+      editor: 1,
+    });
+
+    assert.equal(updated.editor, 1);
+    assert.equal(postsStore.get(101)?.editor, 1);
+    assert.equal(postsStore.get(101)?.content, '**Contenu Markdown**');
   });
 
   it('devrait permettre au MJ de modifier le message d’un autre joueur dans sa partie', async () => {

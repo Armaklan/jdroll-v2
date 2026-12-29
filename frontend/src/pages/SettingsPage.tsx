@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useFeatures } from '../contexts/FeatureContext';
 import { authApi } from '../api/auth';
 import { absencesApi } from '../api/absences';
 import { User, UpdateProfileData, NotificationSettings } from '../types/auth';
@@ -143,6 +144,7 @@ export const SettingsPage: React.FC = () => {
     avatar: '',
     description: '',
     birthDate: null,
+    defaultEditor: 'wysiwyg',
   });
 
   // Avatar upload / url state
@@ -271,6 +273,7 @@ export const SettingsPage: React.FC = () => {
       avatar: currentUser.avatar,
       description: currentUser.description,
       birthDate: currentUser.birthDate || null,
+      defaultEditor: currentUser.defaultEditor ?? 'wysiwyg',
     });
     setSettings({
       notif_mp: currentUser.notif_mp ?? 1,
@@ -297,6 +300,7 @@ export const SettingsPage: React.FC = () => {
         avatar: user.avatar,
         description: user.description,
         birthDate: user.birthDate ?? null,
+        defaultEditor: user.defaultEditor ?? 'wysiwyg',
       });
       setAvatarMode(user.avatar && user.avatar.startsWith('/files/') ? 'upload' : 'url');
     }
@@ -304,8 +308,13 @@ export const SettingsPage: React.FC = () => {
 
   // Profile handlers
   const handleProfileChange = (field: keyof UpdateProfileData, value: string) => {
+    if (field === 'defaultEditor') {
+      setFormData((prev) => ({
+        ...prev,
+        defaultEditor: value === 'markdown' ? 'markdown' : 'wysiwyg',
+      }));
     // Pour birthDate, convertir de YYYY-MM-DD à ISO string
-    if (field === 'birthDate') {
+    } else if (field === 'birthDate') {
       const parsedDate = parseDateFromInput(value);
       setFormData((prev) => ({
         ...prev,
@@ -363,6 +372,9 @@ export const SettingsPage: React.FC = () => {
       if (formData.avatar !== user?.avatar) dataToSend.avatar = formData.avatar;
       if (formData.description !== user?.description) dataToSend.description = formData.description;
       if (formData.birthDate !== user?.birthDate) dataToSend.birthDate = formData.birthDate;
+      if ((formData.defaultEditor ?? 'wysiwyg') !== (user?.defaultEditor ?? 'wysiwyg')) {
+        dataToSend.defaultEditor = formData.defaultEditor;
+      }
 
       if (Object.keys(dataToSend).length === 0) {
         setSuccess('Aucune modification détectée');
@@ -370,10 +382,10 @@ export const SettingsPage: React.FC = () => {
         return;
       }
 
-      await authApi.updateProfile(dataToSend);
+      const result = await authApi.updateProfile(dataToSend);
       await refreshUser();
       setSuccess('Profil mis à jour avec succès !');
-      setUser(currentUser!);
+      setUser(result.user);
     } catch (err) {
       setError((err as Error).message || 'Erreur lors de la mise à jour du profil');
     } finally {
@@ -637,6 +649,8 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
   onDraggingAvatarChange,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { isFeatureEnabled } = useFeatures();
+  const isMarkdownEditorEnabled = isFeatureEnabled('markdown-editor');
 
   return (
   <form onSubmit={onSubmit} className="space-y-6">
@@ -828,6 +842,30 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
           />
         </div>
       )}
+    </div>
+
+    {/* Éditeur utilisé par défaut pour les messages du forum */}
+    <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl">
+      <label htmlFor="profile-default-editor" className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-2">
+        <Settings className="w-4 h-4" />
+        Éditeur des messages par défaut
+      </label>
+      <select
+        id="profile-default-editor"
+        data-testid="profile-default-editor"
+        value={formData.defaultEditor ?? 'wysiwyg'}
+        onChange={(e) => onChange('defaultEditor', e.target.value)}
+        disabled={!isMarkdownEditorEnabled}
+        className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 transition disabled:opacity-60"
+      >
+        <option value="wysiwyg">Classique (mise en forme visuelle)</option>
+        <option value="markdown">Tiptap (raccourcis Markdown, HTML enregistré)</option>
+      </select>
+      <p className="mt-2 text-xs text-slate-500">
+        {isMarkdownEditorEnabled
+          ? 'Ce choix s’applique aux nouvelles réponses. Chaque message permet ensuite de changer de mode.'
+          : 'L’éditeur Tiptap est désactivé sur cette instance. Un administrateur peut activer le feature flag « markdown-editor ».'}
+      </p>
     </div>
 
     {/* Description (Wysiwyg) */}

@@ -405,6 +405,7 @@ export interface TopicDraft {
   userId: number;
   persoId: number | null;
   content: string;
+  editor?: number;
 }
 
 export interface TopicDetail {

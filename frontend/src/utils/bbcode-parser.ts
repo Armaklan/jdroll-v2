@@ -13,6 +13,8 @@ export interface ParseMessageOptions {
   userCharacterNames?: string[];
   campaignId?: number;
   parseDice?: boolean;
+  /** Préférence d'interface historique ; le contenu est toujours du HTML canonique. */
+  editor?: number;
 }
 
 /**
@@ -115,9 +117,10 @@ export function parseBbcode(rawHtml: string, options?: ParseMessageOptions): str
     result = result.replace(
       /\[hide(?:=([^\]]*))?\]([\s\S]*?)\[\/hide\]/gi,
       (_match, titleParam, innerContent) => {
-        const title = titleParam && titleParam.trim() ? titleParam.trim() : 'Texte masqué';
+        const rawTitle = titleParam?.trim() ?? '';
+        const title = rawTitle || 'Texte masqué';
         return `
-<details class="hide-box my-2.5 rounded-xl border border-slate-200 bg-slate-50/80 group">
+<details class="hide-box my-2.5 rounded-xl border border-slate-200 bg-slate-50/80 group" data-title="${escapeHtml(rawTitle)}">
   <summary class="cursor-pointer font-semibold text-xs sm:text-sm text-indigo-700 hover:text-indigo-900 px-3.5 py-2.5 flex items-center justify-between select-none transition-colors">
     <span class="flex items-center gap-2">
       <svg class="w-4 h-4 text-indigo-500 transition-transform duration-200 group-open:rotate-90 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -142,7 +145,7 @@ export function parseBbcode(rawHtml: string, options?: ParseMessageOptions): str
 
         if (isAllowed) {
           return `
-<div class="private-box my-3 border border-amber-300 bg-amber-50/90 rounded-xl p-3.5 shadow-xs">
+<div class="private-box my-3 border border-amber-300 bg-amber-50/90 rounded-xl p-3.5 shadow-xs" data-target="${escapeHtml(target)}">
   <div class="flex items-center gap-2 text-xs font-bold text-amber-900 pb-2 mb-2 border-b border-amber-200">
     <svg class="w-4 h-4 text-amber-700 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
     <span>Message privé pour : <span class="font-semibold text-amber-800">${escapeHtml(target)}</span></span>
@@ -153,7 +156,7 @@ export function parseBbcode(rawHtml: string, options?: ParseMessageOptions): str
 </div>`.trim();
         } else {
           return `
-<div class="private-box-hidden my-2.5 border border-slate-200 bg-slate-100/90 rounded-xl px-3.5 py-2.5 text-xs text-slate-600 flex items-center gap-2 select-none">
+<div class="private-box-hidden my-2.5 border border-slate-200 bg-slate-100/90 rounded-xl px-3.5 py-2.5 text-xs text-slate-600 flex items-center gap-2 select-none" data-target="${escapeHtml(target)}">
   <svg class="w-4 h-4 text-slate-400 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
   <span>Message privé destiné à : <strong class="font-semibold text-slate-700">${escapeHtml(target)}</strong></span>
 </div>`.trim();
@@ -185,7 +188,7 @@ export function parseBbcode(rawHtml: string, options?: ParseMessageOptions): str
         const carteUrl = campaignId ? `/campaigns/${campaignId}/cartes/${encodeURIComponent(target)}` : `/cartes/${encodeURIComponent(target)}`;
 
         return `
-<a href="${carteUrl}" class="carte-link inline-flex items-center gap-1.5 px-2.5 py-1 mx-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 hover:text-emerald-950 border border-emerald-300 text-xs sm:text-sm font-semibold transition no-underline shadow-2xs" title="Ouvrir la carte : ${escapeHtml(label)}">
+<a href="${carteUrl}" data-carte="${escapeHtml(target)}" class="carte-link inline-flex items-center gap-1.5 px-2.5 py-1 mx-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 hover:text-emerald-950 border border-emerald-300 text-xs sm:text-sm font-semibold transition no-underline shadow-2xs" title="Ouvrir la carte : ${escapeHtml(label)}">
   <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
   <span>${escapeHtml(label)}</span>
 </a>`.trim();
@@ -211,11 +214,15 @@ export function parseMessageContent(
 ): string {
   if (!rawHtml) return rawHtml;
 
-  // 1. Parsing BBCode
-  let processed = parseBbcode(rawHtml, options);
+  // Le champ editor mémorise uniquement le mode d'interface. Le contenu stocké
+  // est toujours du HTML canonique, avec les BBCode métier le cas échéant.
+  const sourceHtml = rawHtml;
 
-  // 2. Parsing des dés : uniquement pour les posts du lanceur de dé
-  const isDiceRollPost = rawHtml.includes('dice-roll-card');
+  // Parsing BBCode
+  let processed = parseBbcode(sourceHtml, options);
+
+  // Parsing des dés : uniquement pour les posts du lanceur de dé
+  const isDiceRollPost = sourceHtml.includes('dice-roll-card');
   if (
     options?.parseDice === true ||
     (options?.parseDice !== false && isDiceRollPost)

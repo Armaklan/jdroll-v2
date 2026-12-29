@@ -12,6 +12,7 @@ export interface SaveDraftDTO {
   userId: number;
   content: string;
   persoId?: number | null;
+  editor?: number;
 }
 
 export class SaveDraftUseCase {
@@ -90,6 +91,7 @@ export class SaveDraftUseCase {
       userId: dto.userId,
       persoId: finalPersoId,
       content: dto.content,
+      editor: dto.editor === 1 ? 1 : 0,
     });
   }
 }

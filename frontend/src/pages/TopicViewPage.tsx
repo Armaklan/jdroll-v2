@@ -5,9 +5,12 @@ import { getToken } from '../api/auth';
 import { TopicDetail, CharacterSummary } from '../types/campaign';
 import { AppView, viewToPath } from '../components/Navbar';
 import { useAuth } from '../contexts/AuthContext';
+import { useFeatures } from '../contexts/FeatureContext';
+import type { EditorMode } from '../types/auth';
 import { getUserColorClass, isUserAdmin } from '../utils/user';
 import { UserPseudoLink } from '../components/UserPseudoLink';
-import { WysiwygEditor } from '../components/WysiwygEditor';
+import { PostEditor } from '../components/PostEditor';
+import { editorModeToNumber, editorNumberToMode } from '../utils/editor-mode';
 import { DiceTowerModal } from '../components/DiceTowerModal';
 import { CampaignHeader } from '../components/CampaignHeader';
 import { CampaignFooter } from '../components/CampaignFooter';
@@ -85,12 +88,17 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
       : initialPage;
 
   const { user, isAuthenticated } = useAuth();
+  const { isFeatureEnabled, isLoading: isFeaturesLoading } = useFeatures();
+  const isMarkdownEditorEnabled = isFeatureEnabled('markdown-editor');
+  const preferredEditorMode: EditorMode =
+    isMarkdownEditorEnabled && user?.defaultEditor === 'markdown' ? 'markdown' : 'wysiwyg';
   const [topicDetail, setTopicDetail] = useState<TopicDetail | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   // Formulaire d'envoi de message
   const [postContent, setPostContent] = useState<string>('');
+  const [postEditorMode, setPostEditorMode] = useState<EditorMode>('wysiwyg');
   const [replyFocusSignal, setReplyFocusSignal] = useState<number>(0);
   const [selectedPersoId, setSelectedPersoId] = useState<number | null>(null);
   const [draftStatus, setDraftStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -101,7 +109,7 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
 
   const initialDraftLoadedRef = useRef<number | null>(null);
   const draftDebounceTimeoutRef = useRef<any>(null);
-  const lastSavedDraftRef = useRef<{ content: string; persoId: number | null } | null>(null);
+  const lastSavedDraftRef = useRef<{ content: string; persoId: number | null; editorMode: EditorMode } | null>(null);
 
   // Formulaire de jet de dés
   const [diceFormula, setDiceFormula] = useState<string>('');
@@ -115,6 +123,7 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
   // État d'édition d'un message
   const [editingPostId, setEditingPostId] = useState<number | null>(null);
   const [editPostContent, setEditPostContent] = useState<string>('');
+  const [editPostEditorMode, setEditPostEditorMode] = useState<EditorMode>('wysiwyg');
   const [editPersoId, setEditPersoId] = useState<number | null>(null);
   const [isSavingEdit, setIsSavingEdit] = useState<boolean>(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -360,33 +369,43 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
     }
   }, [effectiveTopicId, targetPageFromUrl]);
 
-  // Initialisation du contenu avec le brouillon s'il existe
+  // Initialisation du contenu HTML canonique avec le brouillon s'il existe.
+  // On attend les feature flags uniquement pour choisir le mode d'interface.
   useEffect(() => {
+    if (isFeaturesLoading) return;
     if (topicDetail && topicDetail.id && initialDraftLoadedRef.current !== topicDetail.id) {
       initialDraftLoadedRef.current = topicDetail.id;
       if (topicDetail.draft) {
-        setPostContent(topicDetail.draft.content || '');
+        const draftMode = editorNumberToMode(topicDetail.draft.editor);
+        const initialMode: EditorMode =
+          draftMode === 'markdown' && !isMarkdownEditorEnabled ? 'wysiwyg' : draftMode;
+        const initialContent = topicDetail.draft.content || '';
+        setPostContent(initialContent);
+        setPostEditorMode(initialMode);
         if (topicDetail.draft.persoId !== undefined && topicDetail.draft.persoId !== null) {
           setSelectedPersoId(topicDetail.draft.persoId);
         } else {
           setSelectedPersoId(null);
         }
         lastSavedDraftRef.current = {
-          content: topicDetail.draft.content || '',
+          content: initialContent,
           persoId: topicDetail.draft.persoId ?? null,
+          editorMode: initialMode,
         };
         setDraftStatus('saved');
       } else {
         const defaultPerso = getDefaultPersoId(topicDetail, isUserCampaignMj);
         setSelectedPersoId(defaultPerso);
         setPostContent('');
+        setPostEditorMode(preferredEditorMode);
         lastSavedDraftRef.current = {
           content: '',
           persoId: defaultPerso,
+          editorMode: preferredEditorMode,
         };
       }
     }
-  }, [topicDetail, isUserCampaignMj]);
+  }, [topicDetail, isUserCampaignMj, isFeaturesLoading, isMarkdownEditorEnabled, preferredEditorMode]);
 
   // Sauvegarde automatique du brouillon au fur et à mesure de la frappe avec debounce
   useEffect(() => {
@@ -401,7 +420,8 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
     if (
       lastSavedDraftRef.current &&
       lastSavedDraftRef.current.content === postContent &&
-      lastSavedDraftRef.current.persoId === selectedPersoId
+      lastSavedDraftRef.current.persoId === selectedPersoId &&
+      lastSavedDraftRef.current.editorMode === postEditorMode
     ) {
       return;
     }
@@ -414,7 +434,11 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
 
     draftDebounceTimeoutRef.current = setTimeout(async () => {
       try {
-        lastSavedDraftRef.current = { content: postContent, persoId: selectedPersoId };
+        lastSavedDraftRef.current = {
+          content: postContent,
+          persoId: selectedPersoId,
+          editorMode: postEditorMode,
+        };
         const stripped = postContent.replace(/<[^>]*>/g, '').trim();
         const hasContent = Boolean(
           postContent.trim() &&
@@ -422,7 +446,12 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
         );
 
         if (hasContent) {
-          await campaignsApi.saveDraft(effectiveTopicId, postContent, selectedPersoId);
+          await campaignsApi.saveDraft(
+            effectiveTopicId,
+            postContent,
+            selectedPersoId,
+            editorModeToNumber(postEditorMode)
+          );
           setDraftStatus('saved');
         } else {
           await campaignsApi.deleteDraft(effectiveTopicId);
@@ -439,7 +468,7 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
         clearTimeout(draftDebounceTimeoutRef.current);
       }
     };
-  }, [postContent, selectedPersoId, effectiveTopicId, topicDetail]);
+  }, [postContent, postEditorMode, selectedPersoId, effectiveTopicId, topicDetail]);
 
   // Défilement automatique vers l'ancre du post (ex: #post1081687), vers le 1er non lu, ou vers la zone de post si tout lu
   useEffect(() => {
@@ -538,14 +567,21 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
   const handleStartEdit = (post: any) => {
     setEditingPostId(post.id);
     setEditPostContent(post.content || '');
+    setEditPostEditorMode(editorNumberToMode(post.editor));
     setEditPersoId(post.perso ? post.perso.id : null);
     setEditError(null);
   };
 
   const handleQuotePost = (post: any) => {
     const authorName = post.perso?.name || post.user?.username || 'Anonyme';
-    const quotedContent = `<blockquote><strong>${authorName} a écrit :</strong><br>${post.content}</blockquote><p><br></p>`;
-    setPostContent((prev) => prev + quotedContent);
+    const quotedContent = post.content || '';
+    const safeAuthor = authorName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    // Les deux modes ouvrent le même HTML canonique : une citation reste donc
+    // un blockquote HTML, y compris lorsque Tiptap est sélectionné.
+    setPostContent((previous) =>
+      `${previous}<blockquote><strong>${safeAuthor} a écrit :</strong><br>${quotedContent}</blockquote><p><br></p>`
+    );
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setReplyFocusSignal((n) => n + 1);
   };
@@ -553,6 +589,7 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
   const handleCancelEdit = () => {
     setEditingPostId(null);
     setEditPostContent('');
+    setEditPostEditorMode('wysiwyg');
     setEditPersoId(null);
     setEditError(null);
   };
@@ -595,7 +632,9 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
   };
 
   const handleSaveEdit = async (postId: number) => {
-    if (!editPostContent.trim()) {
+    const saveMode: EditorMode = isMarkdownEditorEnabled ? editPostEditorMode : 'wysiwyg';
+    const saveContent = editPostContent;
+    if (!saveContent.trim()) {
       setEditError('Le message ne peut pas être vide');
       return;
     }
@@ -604,8 +643,9 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
     setEditError(null);
     try {
       const response = await campaignsApi.updatePost(postId, {
-        content: editPostContent,
+        content: saveContent,
         persoId: editPersoId,
+        editor: editorModeToNumber(saveMode),
       });
 
       if (response && response.post) {
@@ -619,6 +659,7 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
       }
       setEditingPostId(null);
       setEditPostContent('');
+      setEditPostEditorMode('wysiwyg');
       setEditPersoId(null);
     } catch (err: any) {
       setEditError(err.message || 'Erreur lors de la modification du message');
@@ -659,19 +700,31 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
       clearTimeout(draftDebounceTimeoutRef.current);
     }
 
-    const stripped = postContent.replace(/<[^>]*>/g, '').trim();
-    if (!postContent.trim() || (!stripped && !postContent.includes('<img') && !postContent.includes('<hr'))) {
+    const submissionMode: EditorMode = isMarkdownEditorEnabled ? postEditorMode : 'wysiwyg';
+    const submissionContent = postContent;
+    const stripped = submissionContent.replace(/<[^>]*>/g, '').trim();
+    if (!submissionContent.trim() || (!stripped && !submissionContent.includes('<img') && !submissionContent.includes('<hr'))) {
       setSubmitError('Veuillez saisir un contenu pour votre message avant de publier.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const res = await campaignsApi.createPost(effectiveTopicId, postContent, selectedPersoId);
+      const res = await campaignsApi.createPost(
+        effectiveTopicId,
+        submissionContent,
+        selectedPersoId,
+        editorModeToNumber(submissionMode)
+      );
       setPostContent('');
+      setPostEditorMode(preferredEditorMode);
       const defaultPerso = getDefaultPersoId(topicDetail, isUserCampaignMj);
       setSelectedPersoId(defaultPerso);
-      lastSavedDraftRef.current = { content: '', persoId: defaultPerso };
+      lastSavedDraftRef.current = {
+        content: '',
+        persoId: defaultPerso,
+        editorMode: preferredEditorMode,
+      };
       setDraftStatus('idle');
       setTopicDetail((prev) => (prev ? { ...prev, draft: null } : null));
       setIsPreviewOpen(false);
@@ -814,12 +867,24 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
     '--dialogue-color': topicDetail.dialogueColor || '#4488CC',
     '--rp1-color': topicDetail.rp1Color || '#ff6600',
     '--rp2-color': topicDetail.rp2Color || '#5EFF6C',
+    '--rp3-color': '#D946EF',
     '--color-pensee': topicDetail.penseeColor || '#8844CC',
     '--color-dialogue': topicDetail.dialogueColor || '#4488CC',
     '--color-rp1': topicDetail.rp1Color || '#ff6600',
     '--color-rp2': topicDetail.rp2Color || '#5EFF6C',
+    '--color-rp3': '#D946EF',
     '--hr-image': topicDetail.campaign?.hr ? `url(${topicDetail.campaign?.hr})` : 'none',
   } as React.CSSProperties;
+
+  const previewHtml = parseMessageContent(postContent, {
+    editor: editorModeToNumber(postEditorMode),
+    currentUser: user,
+    isMj: isUserCampaignMj,
+    authorUserId: user?.id,
+    authorPersoId: selectedPersoId ?? undefined,
+    userCharacterNames,
+    campaignId: topicDetail?.campagneId ?? undefined,
+  });
 
   const renderPaginationInfo = () => (
     <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
@@ -1343,9 +1408,20 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
                           </div>
                         )}
 
-                        <WysiwygEditor
+                        <PostEditor
                           value={editPostContent}
                           onChange={setEditPostContent}
+                          mode={editPostEditorMode}
+                          onModeChange={setEditPostEditorMode}
+                          testId="edit-post-editor"
+                          previewOptions={{
+                            currentUser: user,
+                            isMj: isUserCampaignMj,
+                            authorUserId: post.user?.id,
+                            authorPersoId: editPersoId ?? undefined,
+                            userCharacterNames,
+                            campaignId: topicDetail.campagneId ?? undefined,
+                          }}
                           placeholder="Modifier votre message..."
                           minHeight="160px"
                           campaignId={topicDetail?.campagneId ?? undefined}
@@ -1406,6 +1482,7 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
                         onClick={handlePostContentClick}
                         dangerouslySetInnerHTML={{
                           __html: parseMessageContent(post.content, {
+                            editor: post.editor,
                             currentUser: user,
                             isMj: isUserCampaignMj,
                             authorUserId: post.user?.id,
@@ -1512,16 +1589,7 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
                   <div
                     className="wysiwyg-content post-content-container text-slate-900 text-sm sm:text-base leading-relaxed space-y-3 prose prose-slate max-w-none break-words"
                     onClick={handlePostContentClick}
-                    dangerouslySetInnerHTML={{
-                      __html: parseMessageContent(postContent, {
-                        currentUser: user,
-                        isMj: isUserCampaignMj,
-                        authorUserId: user?.id,
-                        authorPersoId: selectedPersoId ?? undefined,
-                        userCharacterNames,
-                        campaignId: topicDetail?.campagneId ?? undefined,
-                      }),
-                    }}
+                    dangerouslySetInnerHTML={{ __html: previewHtml }}
                   />
                 </div>
               </div>
@@ -1796,10 +1864,21 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
               </div>
             )}
 
-            {/* Champ WYSIWYG */}
-            <WysiwygEditor
+            {/* Éditeur de réponse : WYSIWYG ou Markdown selon le mode choisi */}
+            <PostEditor
               value={postContent}
               onChange={setPostContent}
+              mode={postEditorMode}
+              onModeChange={setPostEditorMode}
+              testId="reply-editor"
+              previewOptions={{
+                currentUser: user,
+                isMj: isUserCampaignMj,
+                authorUserId: user?.id,
+                authorPersoId: selectedPersoId ?? undefined,
+                userCharacterNames,
+                campaignId: topicDetail.campagneId ?? undefined,
+              }}
               placeholder="Écrivez votre message RP ou vos remarques de jeu..."
               disabled={isSubmitting}
               minHeight="160px"
