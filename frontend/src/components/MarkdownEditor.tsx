@@ -35,8 +35,10 @@ import { useAuth } from '../contexts/AuthContext';
 import { useFeatures } from '../contexts/FeatureContext';
 import { parseMessageContent, type ParseMessageOptions } from '../utils/bbcode-parser';
 import { buildTextIndex, resolveMatchRange } from '../utils/grammar-text-index';
+import { updateGrammarMatchesAfterReplacement } from '../utils/grammar-matches';
 import { tiptapHtmlToStorageHtml } from '../utils/tiptap-html';
 import { createTiptapExtensions, SPECIAL_MARK_NAMES } from '../utils/tiptap-extensions';
+import { WysiwygGrammarOverlay } from './WysiwygGrammarOverlay';
 
 export interface MarkdownEditorProps {
   value: string;
@@ -100,7 +102,6 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
 
   const [isGrammarEnabled, setIsGrammarEnabled] = useState(true);
   const [grammarMatches, setGrammarMatches] = useState<GrammarMatch[]>([]);
-  const [grammarText, setGrammarText] = useState('');
   const [showHelp, setShowHelp] = useState(false);
   const [campaignCartes, setCampaignCartes] = useState<Array<{ id: number; name: string }>>([]);
 
@@ -246,12 +247,10 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   useEffect(() => {
     if (!editor || disabled || !isGrammarEnabled || !isGrammarFeatureEnabled) {
       setGrammarMatches([]);
-      setGrammarText('');
       return;
     }
     const dom = editor.view.dom as HTMLDivElement;
     const { text } = buildTextIndex(dom);
-    setGrammarText(text);
     if (!text.trim()) {
       setGrammarMatches([]);
       return;
@@ -268,20 +267,47 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
     return () => clearTimeout(timeout);
   }, [editor, value, disabled, isGrammarEnabled, isGrammarFeatureEnabled]);
 
+  const resolveGrammarPositions = (match: GrammarMatch) => {
+    const current = editorRef.current;
+    if (!current) return null;
+    const index = buildTextIndex(current.view.dom as HTMLDivElement);
+    const domRange = resolveMatchRange(index, match.offset, match.length);
+    if (!domRange) return null;
+    try {
+      const from = current.view.posAtDOM(domRange.startNode as unknown as Node, domRange.startOffset);
+      const to = current.view.posAtDOM(domRange.endNode as unknown as Node, domRange.endOffset);
+      return { from, to };
+    } catch {
+      return null;
+    }
+  };
+
+  const selectGrammarMatch = (match: GrammarMatch) => {
+    const current = editorRef.current;
+    if (!current || disabled) return;
+    const range = resolveGrammarPositions(match);
+    if (!range) return;
+    // Le clic sur le soulignement ne doit pas faire perdre le contexte
+    // d'édition : on donne le focus à Tiptap et on sélectionne le mot concerné.
+    current.chain().focus().setTextSelection(range).run();
+  };
+
   const applyGrammarReplacement = (match: GrammarMatch, replacement: string) => {
     const current = editorRef.current;
     if (!current || disabled) return;
-    const index = buildTextIndex(current.view.dom as HTMLDivElement);
-    const domRange = resolveMatchRange(index, match.offset, match.length);
-    if (!domRange) {
+    const range = resolveGrammarPositions(match);
+    if (!range) {
       setGrammarMatches([]);
       return;
     }
     try {
-      const from = current.view.posAtDOM(domRange.startNode as unknown as Node, domRange.startOffset);
-      const to = current.view.posAtDOM(domRange.endNode as unknown as Node, domRange.endOffset);
-      current.chain().focus().insertContentAt({ from, to }, replacement).run();
-      setGrammarMatches([]);
+      current.chain().focus().insertContentAt(range, replacement).run();
+      // Une réponse déjà en cours porte sur l'ancien texte : elle ne doit pas
+      // écraser les suggestions conservées pour enchaîner les corrections.
+      grammarSequenceRef.current += 1;
+      setGrammarMatches((currentMatches) =>
+        updateGrammarMatchesAfterReplacement(currentMatches, match, replacement)
+      );
     } catch {
       setGrammarMatches([]);
     }
@@ -538,32 +564,17 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         </div>
       )}
 
-      {isGrammarFeatureEnabled && isGrammarEnabled && grammarMatches.length > 0 && (
-        <div className="px-3 py-2 bg-amber-50 border-b border-amber-200 space-y-2" data-testid="markdown-grammar-matches">
-          {grammarMatches.slice(0, 5).map((match, index) => (
-            <div key={`${match.ruleId}-${match.offset}-${index}`} className="flex flex-wrap items-center gap-2 text-xs text-amber-900">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              <span className="font-semibold">{grammarText.slice(match.offset, match.offset + match.length)}</span>
-              <span className="text-amber-700">{match.shortMessage || match.message}</span>
-              {match.replacements.slice(0, 3).map((replacement) => (
-                <button
-                  key={replacement}
-                  type="button"
-                  data-testid="markdown-grammar-replacement"
-                  onClick={() => applyGrammarReplacement(match, replacement)}
-                  className="px-2 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 border border-amber-300 font-semibold cursor-pointer"
-                  title={match.message}
-                >
-                  {replacement}
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
-
       <div className="relative">
         <EditorContent editor={editor} />
+        {!disabled && isGrammarFeatureEnabled && isGrammarEnabled && (
+          <WysiwygGrammarOverlay
+            editor={editor ? (editor.view.dom as HTMLDivElement) : null}
+            matches={grammarMatches}
+            onApply={applyGrammarReplacement}
+            onSelect={selectGrammarMatch}
+            testIdPrefix="markdown-grammar"
+          />
+        )}
       </div>
 
       {uploadError && !isImageModalOpen && (

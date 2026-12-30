@@ -464,7 +464,7 @@ test('le premier message d’un nouveau sujet de campagne peut être publié en 
   await expect(page.locator('.post-content-container strong').first()).toHaveText('Markdown');
 });
 
-test('le correcteur fonctionne sur le texte visible avec le spellcheck natif et LanguageTool', async ({ page, request }) => {
+test('le correcteur Tiptap souligne les erreurs et propose la correction au clic', async ({ page, request }) => {
   setFeature('grammar-checker', true);
   const user = await registerUser(request, 'e2e_md_grammar');
   await setDefaultEditor(request, user, 'markdown');
@@ -494,9 +494,117 @@ test('le correcteur fonctionne sur le texte visible avec le spellcheck natif et 
   const input = page.getByTestId('editor-markdown-input');
   await expect(input).toHaveAttribute('spellcheck', 'true');
   await typeBlocks(page, input, ['Bonjour **monde**']);
+
+  const error = page.getByTestId('markdown-grammar-error').first();
+  await expect(error).toBeVisible({ timeout: 10000 });
+  await expect(error).toHaveCSS('border-bottom-color', 'rgba(217, 119, 6, 0.9)');
+  await expect(page.getByTestId('markdown-grammar-matches')).toHaveCount(0);
+  await expect(page.getByTestId('markdown-grammar-replacement')).toHaveCount(0);
+
+  await error.click();
   const replacement = page.getByTestId('markdown-grammar-replacement').first();
-  await expect(replacement).toBeVisible({ timeout: 10000 });
+  await expect(replacement).toBeVisible();
+
+  const cursor = await input.evaluate((element) => {
+    const selection = window.getSelection();
+    const word = Array.from(element.querySelectorAll('strong')).find((node) => node.textContent === 'monde');
+    return {
+      focused: document.activeElement === element,
+      inWord: Boolean(word?.firstChild && (
+        selection?.anchorNode === word.firstChild || selection?.focusNode === word.firstChild
+      )),
+      selectedText: selection?.toString(),
+    };
+  });
+  expect(cursor.focused).toBe(true);
+  expect(cursor.inWord).toBe(true);
+  expect(cursor.selectedText).toBe('monde');
+
   await replacement.click();
   await expect(input).toContainText('Bonjour tout le monde');
   await expect(input).not.toContainText('**');
+});
+
+test('le correcteur Tiptap conserve les suggestions pendant une nouvelle vérification', async ({ page, request }) => {
+  setFeature('grammar-checker', true);
+  const user = await registerUser(request, 'e2e_md_grammar_chain');
+  await setDefaultEditor(request, user, 'markdown');
+  const context = await createTopic(request, user);
+
+  let notifySecondRequest: (() => void) | undefined;
+  const secondRequestStarted = new Promise<void>((resolve) => {
+    notifySecondRequest = resolve;
+  });
+  let releaseSecondRequest: (() => void) | undefined;
+  const secondRequestGate = new Promise<void>((resolve) => {
+    releaseSecondRequest = resolve;
+  });
+
+  await page.route('**/api/grammar/check', async (route) => {
+    const text = route.request().postDataJSON().text as string;
+    if (text.includes('monde') && text.includes('mauvais') && !text.includes('tout le monde')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          matches: [
+            {
+              offset: text.indexOf('monde'),
+              length: 5,
+              message: 'Première correction',
+              shortMessage: 'Correction',
+              replacements: ['tout le monde'],
+              ruleId: 'E2E_FIRST',
+              category: 'Orthographe',
+            },
+            {
+              offset: text.indexOf('mauvais'),
+              length: 7,
+              message: 'Seconde correction',
+              shortMessage: 'Correction',
+              replacements: ['bon'],
+              ruleId: 'E2E_SECOND',
+              category: 'Orthographe',
+            },
+          ],
+        }),
+      });
+      return;
+    }
+
+    if (text.includes('tout le monde') && text.includes('mauvais')) {
+      notifySecondRequest?.();
+      await secondRequestGate;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ matches: [] }),
+    });
+  });
+
+  await openTopic(page, context);
+  const input = page.getByTestId('editor-markdown-input');
+  await typeBlocks(page, input, ['Bonjour monde mauvais']);
+
+  const errors = page.getByTestId('markdown-grammar-error');
+  await expect(errors).toHaveCount(2, { timeout: 10000 });
+  await errors.first().click();
+  await page.getByTestId('markdown-grammar-replacement').first().click();
+  await expect(input).toContainText('Bonjour tout le monde mauvais');
+
+  try {
+    // La requête sur le nouveau texte est en cours : la seconde suggestion
+    // doit rester visible et utilisable sans attendre sa réponse.
+    await secondRequestStarted;
+    const remainingError = page.getByTestId('markdown-grammar-error').first();
+    await expect(remainingError).toBeVisible();
+    await remainingError.click();
+    const secondReplacement = page.getByTestId('markdown-grammar-replacement').first();
+    await expect(secondReplacement).toBeVisible();
+    await secondReplacement.click();
+    await expect(input).toContainText('Bonjour tout le monde bon');
+  } finally {
+    releaseSecondRequest?.();
+  }
 });

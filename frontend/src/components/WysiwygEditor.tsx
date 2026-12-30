@@ -50,6 +50,7 @@ import { resolveTagInnerHtml, buildAdvancedTagHtml } from '../utils/wysiwyg-tag-
 import { uploadsApi } from '../api/uploads';
 import { grammarApi, GrammarMatch } from '../api/grammar';
 import { buildTextIndex, resolveMatchRange } from '../utils/grammar-text-index';
+import { updateGrammarMatchesAfterReplacement } from '../utils/grammar-matches';
 import { WysiwygGrammarOverlay } from './WysiwygGrammarOverlay';
 import { useFeatures } from '../contexts/FeatureContext';
 
@@ -285,7 +286,12 @@ export const WysiwygEditor: React.FC<WysiwygEditorProps> = ({
       selection.addRange(after);
     }
 
-    setGrammarMatches([]);
+    // Conserver les autres suggestions et invalider les réponses calculées sur
+    // l'ancien texte permet d'enchaîner sans attendre le prochain LanguageTool.
+    grammarCheckSeqRef.current += 1;
+    setGrammarMatches((currentMatches) =>
+      updateGrammarMatchesAfterReplacement(currentMatches, match, replacement)
+    );
     handleInput();
   };
 

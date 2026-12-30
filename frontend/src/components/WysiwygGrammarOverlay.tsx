@@ -5,13 +5,14 @@ import { GrammarMatch } from '../api/grammar';
 import { buildTextIndex, resolveMatchRange } from '../utils/grammar-text-index';
 
 /**
- * Couche de surlignage du correcteur grammatical pour le WysiwygEditor.
+ * Couche de surlignage du correcteur grammatical pour les éditeurs
+ * contentEditable (WysiwygEditor et Tiptap).
  *
- * Dessine par-dessus la zone d'édition (contentEditable) un rectangle
- * translucide + soulignement pour chaque erreur détectée. Les offsets du
- * correcteur (texte brut) sont traduits en coordonnées DOM via
- * grammar-text-index, puis positionnés en coordonnées "contenu" pour rester
- * alignés pendant le défilement (transform: translateY(-scrollTop)).
+ * Dessine par-dessus la zone d'édition un rectangle translucide + soulignement
+ * pour chaque erreur détectée. Les offsets du correcteur (texte brut) sont
+ * traduits en coordonnées DOM via grammar-text-index, puis positionnés en
+ * coordonnées "contenu" pour rester alignés pendant le défilement
+ * (transform: translateY(-scrollTop)).
  */
 interface GrammarBox {
   key: string;
@@ -26,13 +27,20 @@ interface WysiwygGrammarOverlayProps {
   matches: GrammarMatch[];
   /** Applique un remplacement dans l'éditeur */
   onApply: (match: GrammarMatch, replacement: string) => void;
+  /** Replace le curseur dans le mot avant d'ouvrir sa correction */
+  onSelect?: (match: GrammarMatch) => void;
+  /** Préfixe optionnel pour les identifiants de test de l'éditeur appelant */
+  testIdPrefix?: string;
 }
 
 export const WysiwygGrammarOverlay: React.FC<WysiwygGrammarOverlayProps> = ({
   editor,
   matches,
   onApply,
+  onSelect,
+  testIdPrefix,
 }) => {
+  const testId = (suffix: string) => testIdPrefix ? `${testIdPrefix}-${suffix}` : undefined;
   const [boxes, setBoxes] = useState<GrammarBox[]>([]);
   const [scrollTop, setScrollTop] = useState<number>(0);
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -150,6 +158,7 @@ export const WysiwygGrammarOverlay: React.FC<WysiwygGrammarOverlayProps> = ({
       <div
         ref={popoverRef}
         className="wysiwyg-grammar-popover"
+        data-testid={testId('popover')}
         data-viewport-tick={viewportTick}
         style={{
           top: `${top}px`,
@@ -182,6 +191,7 @@ export const WysiwygGrammarOverlay: React.FC<WysiwygGrammarOverlayProps> = ({
               <button
                 key={replacement}
                 type="button"
+                data-testid={testId('replacement')}
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -209,6 +219,7 @@ export const WysiwygGrammarOverlay: React.FC<WysiwygGrammarOverlayProps> = ({
         <button
           key={box.key}
           type="button"
+          data-testid={testId('error')}
           className="wysiwyg-grammar-box"
           style={{
             top: `${box.rects[0].top}px`,
@@ -220,6 +231,7 @@ export const WysiwygGrammarOverlay: React.FC<WysiwygGrammarOverlayProps> = ({
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
+            onSelect?.(box.match);
             setActiveKey(activeKey === box.key ? null : box.key);
           }}
         />
