@@ -15,7 +15,7 @@ interface Feedback {
   id: number;
   title: string;
   description: string;
-  status: 'nouveau' | 'planifie' | 'rejete';
+  status: 'nouveau' | 'planifie' | 'rejete' | 'cloture';
   tags: FeedbackTag[];
   votesCount: number;
   hasVoted: boolean;
@@ -61,6 +61,19 @@ async function createViaApi(
     throw new Error(`Échec de création Feedback (${response.status()}): ${await response.text()}`);
   }
   return (await response.json()).feedback;
+}
+
+async function setStatusViaApi(
+  request: APIRequestContext,
+  token: string,
+  id: number,
+  status: Feedback['status']
+): Promise<void> {
+  const response = await request.patch(`/api/feedback/${id}/status`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { status },
+  });
+  expect(response.status()).toBe(200);
 }
 
 async function listViaApi(request: APIRequestContext, token: string, search: string): Promise<Feedback[]> {
@@ -123,6 +136,8 @@ test.describe('Feedback', () => {
     await expect(quickTags.getByRole('button', { name: 'Bugs', exact: true })).toBeVisible();
     await expect(quickTags.getByRole('button', { name: 'Fonctionnalité', exact: true })).toBeVisible();
     await expect(quickTags.getByRole('button', { name: 'Petite demande', exact: true })).toBeVisible();
+    await expect(quickTags.getByRole('button', { name: 'Bugs', exact: true })).toHaveCSS('color', 'rgb(185, 28, 28)');
+    await expect(quickTags.getByRole('button', { name: 'Fonctionnalité', exact: true })).toHaveCSS('color', 'rgb(29, 78, 216)');
     await quickTags.getByRole('button', { name: 'Bugs', exact: true }).click();
 
     await page.getByTestId('feedback-tag-input').fill(customTag);
@@ -299,6 +314,61 @@ test.describe('Feedback', () => {
         data: { tagIds: initialQuickIds },
       });
     }
+  });
+
+  test('les feedbacks clôturés sont masqués par défaut et le bouton permet de les afficher', async ({ page, request }) => {
+    const suffix = uniqueSuffix();
+    const admin = await loginViaApi(request, 'admin');
+    const active = await createViaApi(request, admin.token, `Actif ${suffix}`, '<p>Actif</p>', ['Bugs']);
+    const closed = await createViaApi(request, admin.token, `Clôturé ${suffix}`, '<p>Clôturé</p>', ['Bugs']);
+    await setStatusViaApi(request, admin.token, closed.id, 'cloture');
+    await authenticatePage(page, admin.token);
+
+    await page.goto(`/feedback?search=${encodeURIComponent(suffix)}`);
+    const activeCard = page.getByTestId(`feedback-item-${active.id}`);
+    const closedCard = page.getByTestId(`feedback-item-${closed.id}`);
+    await expect(activeCard).toBeVisible();
+    await expect(closedCard).toHaveCount(0);
+
+    const toggle = page.getByTestId('feedback-toggle-closed');
+    await expect(toggle).toHaveText('Voir les clôturés');
+    await toggle.click();
+    await expect(closedCard).toBeVisible();
+    await expect(activeCard).toBeVisible();
+    await expect(closedCard).toContainText(/Cl[oô]turé/);
+    await expect(toggle).toHaveText('Masquer les clôturés');
+
+    await toggle.click();
+    await expect(closedCard).toHaveCount(0);
+    await expect(activeCard).toBeVisible();
+  });
+
+  test('les cartes ont une bordure de statut et les tags Bugs et Fonctionnalités sont colorés', async ({ page, request }) => {
+    const suffix = uniqueSuffix();
+    const admin = await loginViaApi(request, 'admin');
+    const rejected = await createViaApi(request, admin.token, `Rejeté ${suffix}`, '<p>Rejeté</p>', ['Bugs']);
+    const planned = await createViaApi(request, admin.token, `Planifié ${suffix}`, '<p>Planifié</p>', ['Fonctionnalité']);
+    const closed = await createViaApi(request, admin.token, `Clôturé couleur ${suffix}`, '<p>Clôturé</p>', ['Fonctionnalités']);
+    await setStatusViaApi(request, admin.token, rejected.id, 'rejete');
+    await setStatusViaApi(request, admin.token, planned.id, 'planifie');
+    await setStatusViaApi(request, admin.token, closed.id, 'cloture');
+    await authenticatePage(page, admin.token);
+
+    await page.goto(`/feedback?search=${encodeURIComponent(suffix)}&includeClosed=true`);
+    const rejectedCard = page.getByTestId(`feedback-item-${rejected.id}`);
+    const plannedCard = page.getByTestId(`feedback-item-${planned.id}`);
+    const closedCard = page.getByTestId(`feedback-item-${closed.id}`);
+    await expect(rejectedCard).toHaveCSS('border-left-color', 'rgb(239, 68, 68)');
+    await expect(plannedCard).toHaveCSS('border-left-color', 'rgb(34, 197, 94)');
+    await expect(closedCard).toHaveCSS('border-left-color', 'rgb(0, 0, 0)');
+    await expect(rejectedCard.getByRole('button', { name: 'Bugs', exact: true })).toHaveCSS('color', 'rgb(185, 28, 28)');
+    await expect(plannedCard.getByRole('button', { name: 'Fonctionnalité', exact: true })).toHaveCSS('color', 'rgb(29, 78, 216)');
+    await expect(closedCard.getByRole('button', { name: 'Fonctionnalités', exact: true })).toHaveCSS('color', 'rgb(29, 78, 216)');
+
+    const tagFilters = page.getByTestId('feedback-tag-filters');
+    await expect(tagFilters.getByRole('button', { name: 'Bugs', exact: true })).toHaveCSS('color', 'rgb(185, 28, 28)');
+    await expect(tagFilters.getByRole('button', { name: 'Fonctionnalité', exact: true })).toHaveCSS('color', 'rgb(29, 78, 216)');
+    await expect(tagFilters.getByRole('button', { name: 'Fonctionnalités', exact: true })).toHaveCSS('color', 'rgb(29, 78, 216)');
   });
 
   test('un membre voit le contenu complet en détail et poste des commentaires HTML dans l’ordre chronologique', async ({ page, request }) => {

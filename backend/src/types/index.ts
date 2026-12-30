@@ -691,7 +691,7 @@ export interface RawAnnonceRow {
   end_date: Date | string;
 }
 
-export const FEEDBACK_STATUSES = ['nouveau', 'planifie', 'rejete'] as const;
+export const FEEDBACK_STATUSES = ['nouveau', 'planifie', 'rejete', 'cloture'] as const;
 export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
 export type FeedbackSort = 'recent' | 'votes';
 
@@ -720,6 +720,7 @@ export interface FeedbackListFilters {
   search?: string;
   tagIds?: number[];
   sort?: FeedbackSort;
+  includeClosed?: boolean;
 }
 
 export interface RawFeedbackRow {

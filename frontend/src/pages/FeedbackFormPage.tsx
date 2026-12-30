@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { feedbackApi } from '../api/feedback';
 import { FeedbackTag } from '../types/feedback';
 import { isUserAdmin } from '../utils/user';
-import { normalizeFeedbackTagName, sanitizeFeedbackHtml } from '../utils/feedback';
+import { getFeedbackTagClass, normalizeFeedbackTagName, sanitizeFeedbackHtml } from '../utils/feedback';
 import { WysiwygEditor } from '../components/WysiwygEditor';
 import { FeedbackAlert } from '../components/FeedbackAlert';
 
@@ -220,11 +220,7 @@ export const FeedbackFormPage: React.FC<FeedbackFormPageProps> = ({ mode }) => {
                       type="button"
                       onClick={() => addTag(tag.name)}
                       aria-pressed={selected}
-                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-semibold transition cursor-pointer ${
-                        selected
-                          ? 'bg-indigo-600 text-white border-indigo-600'
-                          : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
-                      }`}
+                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-semibold transition cursor-pointer ${getFeedbackTagClass(tag.name, selected, 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100')}`}
                       data-testid={`feedback-quick-tag-${tag.id}`}
                     >
                       <Tag className="w-3 h-3" />
@@ -238,7 +234,7 @@ export const FeedbackFormPage: React.FC<FeedbackFormPageProps> = ({ mode }) => {
 
           <div className="flex flex-wrap gap-2 mt-3 min-h-8" data-testid="feedback-selected-tags">
             {tags.map((tag) => (
-              <span key={tag} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700">
+              <span key={tag} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium ${getFeedbackTagClass(tag, false, 'bg-slate-100 border-slate-200 text-slate-700')}`}>
                 {tag}
                 <button
                   type="button"

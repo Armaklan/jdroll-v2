@@ -90,7 +90,31 @@ describe('FeedbackController', () => {
     });
 
     assert.equal(response.statusCode, 200);
-    assert.deepEqual(calls.listFeedbacks, [7, { search: 'clavier', tagIds: [2, 3], sort: 'votes' }]);
+    assert.deepEqual(calls.listFeedbacks, [
+      7,
+      { search: 'clavier', tagIds: [2, 3], sort: 'votes', includeClosed: false },
+    ]);
+  });
+
+  it('transmet le filtre des feedbacks clôturés et refuse une valeur invalide', async (t) => {
+    const { app, calls } = await createHarness();
+    t.after(() => app.close());
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/feedback?includeClosed=true',
+      headers: auth,
+    });
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(calls.listFeedbacks, [
+      7,
+      { search: '', tagIds: [], sort: 'recent', includeClosed: true },
+    ]);
+    assert.equal(
+      (await app.inject({ method: 'GET', url: '/api/feedback?includeClosed=yes', headers: auth })).statusCode,
+      400
+    );
   });
 
   it('rejette un tri ou une liste de tags invalide', async (t) => {

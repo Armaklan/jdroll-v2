@@ -1,4 +1,4 @@
-export type FeedbackStatus = 'nouveau' | 'planifie' | 'rejete';
+export type FeedbackStatus = 'nouveau' | 'planifie' | 'rejete' | 'cloture';
 export type FeedbackSort = 'recent' | 'votes';
 
 export interface FeedbackTag {
@@ -37,6 +37,7 @@ export interface FeedbackListFilters {
   search?: string;
   tagIds?: number[];
   sort?: FeedbackSort;
+  includeClosed?: boolean;
 }
 
 export interface FeedbackInput {

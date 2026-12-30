@@ -33,6 +33,7 @@ export const feedbackApi = {
     const params = new URLSearchParams();
     if (filters.search) params.set('search', filters.search);
     if (filters.tagIds && filters.tagIds.length > 0) params.set('tags', filters.tagIds.join(','));
+    if (filters.includeClosed) params.set('includeClosed', 'true');
     params.set('sort', filters.sort || 'recent');
     params.set('_', Date.now().toString());
     return request<{ feedbacks: Feedback[] }>(`/api/feedback?${params.toString()}`);

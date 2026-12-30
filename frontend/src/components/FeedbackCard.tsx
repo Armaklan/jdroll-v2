@@ -6,7 +6,9 @@ import {
   FEEDBACK_STATUS_LABELS,
   FEEDBACK_STATUS_OPTIONS,
   getFeedbackExcerpt,
+  getFeedbackStatusBorderClass,
   getFeedbackStatusClass,
+  getFeedbackTagClass,
 } from '../utils/feedback';
 import { formatDate } from '../utils/date';
 import { FeedbackHtmlContent } from './FeedbackHtmlContent';
@@ -38,7 +40,7 @@ export const FeedbackCard: React.FC<FeedbackCardProps> = ({
 
   return (
     <article
-      className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6"
+      className={`bg-white rounded-2xl border border-slate-200 border-l-4 ${getFeedbackStatusBorderClass(feedback.status)} shadow-sm p-5 sm:p-6`}
       data-testid={`feedback-item-${feedback.id}`}
     >
       <div className="flex items-start justify-between gap-4">
@@ -100,7 +102,7 @@ export const FeedbackCard: React.FC<FeedbackCardProps> = ({
             key={tag.id}
             type="button"
             onClick={() => onTagClick(tag.id)}
-            className="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 text-xs font-medium text-slate-600 hover:text-indigo-700 transition cursor-pointer"
+            className={`inline-flex items-center px-2.5 py-1 rounded-full border text-xs font-medium transition cursor-pointer ${getFeedbackTagClass(tag.name, false, 'bg-slate-100 hover:bg-indigo-50 border-slate-200 hover:border-indigo-200 text-slate-600 hover:text-indigo-700')}`}
             title={`Filtrer par le tag ${tag.name}`}
           >
             {tag.name}

@@ -88,6 +88,19 @@ describe('FeedbackQueries', () => {
     assert.deepEqual(await queries.listFeedbacks(7, { tagIds: [999] }), []);
   });
 
+  it('masque les feedbacks clôturés par défaut et permet de les inclure', async () => {
+    repo.feedbacks = [
+      makeFeedback({ id: 1, title: 'Actif', createdAt: '2026-01-01 10:00:00' }),
+      makeFeedback({ id: 2, title: 'Clôturé', status: 'cloture', createdAt: '2026-02-01 10:00:00' }),
+    ];
+
+    assert.deepEqual((await queries.listFeedbacks(7)).map((feedback) => feedback.id), [1]);
+    assert.deepEqual(
+      (await queries.listFeedbacks(7, { includeClosed: true })).map((feedback) => feedback.id),
+      [2, 1]
+    );
+  });
+
   it('retourne le détail et signale un feedback inexistant', async () => {
     repo.feedbacks = [makeFeedback({ id: 1 })];
 

@@ -29,6 +29,9 @@ export class FeedbackQueries {
     const tagIds = new Set(filters.tagIds || []);
 
     const filtered = feedbacks.filter((feedback) => {
+      if (feedback.status === 'cloture' && !filters.includeClosed) {
+        return false;
+      }
       if (tagIds.size > 0 && !feedback.tags.some((tag) => tagIds.has(tag.id))) {
         return false;
       }

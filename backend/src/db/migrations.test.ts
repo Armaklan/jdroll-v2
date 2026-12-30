@@ -195,6 +195,24 @@ describe('dossier des migrations du projet', () => {
     assert.match(statements, /WHERE NOT EXISTS \(SELECT 1 FROM `feature_flip` WHERE `name` = 'card-games'\)/);
   });
 
+  it('définit la migration 21 (feedback_closed) et aligne le schéma fresh', () => {
+    const migration = loadMigrations().find((m: Migration) => m.id === 21);
+
+    assert.ok(migration, 'la migration 21 doit exister');
+    assert.equal(migration!.name, 'feedback_closed');
+    const statements = migration!.statements.join('\n');
+    assert.match(
+      statements,
+      /ALTER TABLE `feedback`\s+MODIFY `status` enum\('nouveau','planifie','rejete','cloture'\) NOT NULL DEFAULT 'nouveau'/
+    );
+
+    const rootDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+    const createSql = fs.readFileSync(path.join(rootDir, 'data', 'create.sql'), 'utf-8');
+    const seedSql = fs.readFileSync(path.join(rootDir, 'data', 'seed.sql'), 'utf-8');
+    assert.match(createSql, /`status` enum\('nouveau','planifie','rejete','cloture'\) NOT NULL DEFAULT 'nouveau'/);
+    assert.match(seedSql, /\(21, NOW\(\)\)/);
+  });
+
   it('aligne le schéma fresh data/create.sql et le seed data/seed.sql avec la migration 20', () => {
     const rootDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
     const createSql = fs.readFileSync(path.join(rootDir, 'data', 'create.sql'), 'utf-8');

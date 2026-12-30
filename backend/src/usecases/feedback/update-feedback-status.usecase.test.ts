@@ -22,6 +22,17 @@ describe('UpdateFeedbackStatusUseCase', () => {
     }
   });
 
+  it('permet à un administrateur de clôturer un feedback', async () => {
+    const result = await useCase.execute({
+      id: 1,
+      requesterProfil: 2,
+      requesterId: 1,
+      status: 'cloture',
+    });
+
+    assert.equal(result.status, 'cloture');
+  });
+
   it('interdit le changement de statut à un non-administrateur', async () => {
     await assert.rejects(
       useCase.execute({ id: 1, requesterProfil: 0, requesterId: 2, status: 'rejete' }),

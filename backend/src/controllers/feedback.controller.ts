@@ -32,6 +32,7 @@ const listQuerySchema = z.object({
   search: z.string().trim().max(200).optional(),
   tags: z.string().max(500).optional(),
   sort: z.enum(['recent', 'votes']).optional(),
+  includeClosed: z.enum(['true', 'false']).optional(),
 });
 
 const feedbackBodySchema = z.object({
@@ -101,6 +102,7 @@ export class FeedbackController {
         search: queryResult.data.search || '',
         tagIds,
         sort: queryResult.data.sort || 'recent',
+        includeClosed: queryResult.data.includeClosed === 'true',
       });
       return reply.status(200).send({ feedbacks });
     } catch (error) {

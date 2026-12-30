@@ -240,7 +240,7 @@ CREATE TABLE `feedback` (
                             `user_id` bigint(20) NOT NULL,
                             `create_date` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
                             `closed` int(1) DEFAULT '0',
-                            `status` enum('nouveau','planifie','rejete') NOT NULL DEFAULT 'nouveau'
+                            `status` enum('nouveau','planifie','rejete','cloture') NOT NULL DEFAULT 'nouveau'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
