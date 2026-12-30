@@ -22,7 +22,7 @@ import { useCampaignToggleState } from '../hooks/useCampaignToggleState';
 
 export interface CampaignHeaderProps {
   campaign: CampaignSummary;
-  activeTab?: 'forum' | 'characters' | 'topic' | 'notes' | 'cartes' | 'carte' | 'none';
+  activeTab?: 'forum' | 'characters' | 'topic' | 'notes' | 'cartes' | 'carte' | 'card-game' | 'none';
   isAdminMode?: boolean;
   onOpenDiceTower?: () => void;
   onBannerUpload?: (file: File) => Promise<void> | void;

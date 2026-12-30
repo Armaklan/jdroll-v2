@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { runMigrations, loadMigrations, Migration, MigrationDb } from './migrations.js';
 
 interface RecordedCall {
@@ -170,6 +171,45 @@ describe('dossier des migrations du projet', () => {
     assert.match(statements, /INSERT INTO `feature_flip`/);
     assert.match(statements, /'markdown-editor'/);
     assert.match(statements, /WHERE NOT EXISTS \(SELECT 1 FROM `feature_flip` WHERE `name` = 'markdown-editor'\)/);
+  });
+
+  it('définit la migration 20 (card_games) : table card_game à état JSON versionné et feature flip card-games désactivé', () => {
+    const migration = loadMigrations().find((m: Migration) => m.id === 20);
+
+    assert.ok(migration, 'la migration 20 doit exister');
+    assert.equal(migration!.name, 'card_games');
+    const statements = migration!.statements.join('\n');
+    assert.match(statements, /CREATE TABLE IF NOT EXISTS `card_game`/);
+    assert.match(statements, /`campagne_id` int\(10\) UNSIGNED NOT NULL/);
+    assert.match(statements, /`deck_type` enum\('32','54','tarot','custom'\) NOT NULL/);
+    assert.match(statements, /`players_hand_enabled` tinyint\(1\) NOT NULL DEFAULT '0'/);
+    assert.match(statements, /`players_hand_public` tinyint\(1\) NOT NULL DEFAULT '0'/);
+    assert.match(statements, /`mj_hand_enabled` tinyint\(1\) NOT NULL DEFAULT '0'/);
+    assert.match(statements, /`mj_hand_public` tinyint\(1\) NOT NULL DEFAULT '0'/);
+    assert.match(statements, /`state` longtext NOT NULL/);
+    assert.match(statements, /`version` int\(10\) UNSIGNED NOT NULL DEFAULT '1'/);
+    assert.match(statements, /PRIMARY KEY \(`id`\)/);
+    assert.match(statements, /UNIQUE KEY `UNIQ_CARD_GAME_CAMPAIGN` \(`campagne_id`\)/);
+    assert.match(statements, /INSERT INTO `feature_flip`/);
+    assert.match(statements, /'card-games'/);
+    assert.match(statements, /WHERE NOT EXISTS \(SELECT 1 FROM `feature_flip` WHERE `name` = 'card-games'\)/);
+  });
+
+  it('aligne le schéma fresh data/create.sql et le seed data/seed.sql avec la migration 20', () => {
+    const rootDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+    const createSql = fs.readFileSync(path.join(rootDir, 'data', 'create.sql'), 'utf-8');
+    const seedSql = fs.readFileSync(path.join(rootDir, 'data', 'seed.sql'), 'utf-8');
+
+    // Schéma fresh : la table card_game existe avec les mêmes colonnes et la même unicité
+    assert.match(createSql, /CREATE TABLE `card_game`/);
+    assert.match(createSql, /`deck_type` enum\('32','54','tarot','custom'\) NOT NULL/);
+    assert.match(createSql, /`state` longtext NOT NULL/);
+    assert.match(createSql, /`version` int\(10\) UNSIGNED NOT NULL DEFAULT '1'/);
+    assert.match(createSql, /UNIQ_CARD_GAME_CAMPAIGN/);
+
+    // Seed : feature flip présent et désactivé par défaut, version 20 enregistrée
+    assert.match(seedSql, /'card-games'/);
+    assert.match(seedSql, /\(20, NOW\(\)\)/);
   });
 });
 

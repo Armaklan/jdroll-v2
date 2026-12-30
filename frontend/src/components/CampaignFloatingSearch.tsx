@@ -2,8 +2,11 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { campaignsApi } from '../api/campaigns';
 import { useAuth } from '../contexts/AuthContext';
+import { useFeatures } from '../contexts/FeatureContext';
+import { useCardGame } from '../hooks/useCardGame';
 import { CampaignSummary, CampaignSearchResults } from '../types/campaign';
 import { compareCampaignsForMyCampaigns } from '../utils/campaign-helpers';
+import { CARD_GAME_FEATURE_FLAG, shouldShowCardGameLink } from '../utils/card-game';
 import {
   Search,
   MessageCircle,
@@ -22,12 +25,13 @@ import {
   Archive,
   BookOpen,
   User,
+  Spade,
 } from 'lucide-react';
 
 
 export interface CampaignFloatingSearchProps {
   campaign: CampaignSummary;
-  activeTab?: 'forum' | 'characters' | 'topic' | 'notes' | 'cartes' | 'carte' | 'none';
+  activeTab?: 'forum' | 'characters' | 'topic' | 'notes' | 'cartes' | 'carte' | 'card-game' | 'none';
   onOpenDiceTower?: () => void;
   onToggleAlert?: () => Promise<void> | void;
   hasAlert?: boolean;
@@ -83,6 +87,22 @@ export const CampaignFloatingSearch: React.FC<CampaignFloatingSearchProps> = ({
   const isMj = campaign.userRole === 'mj';
   const isPlayer = campaign.userRole === 'player';
   const isCampaignMember = isMj || isPlayer;
+
+  // Lien « Jeu de cartes » : flag actif + membre + jeu configuré (jamais pendant les chargements)
+  const { isFeatureEnabled, isLoading: isFeaturesLoading } = useFeatures();
+  const isCardGamesEnabled = isFeatureEnabled(CARD_GAME_FEATURE_FLAG);
+  const isCardGameMember = Boolean(user && (user.id === campaign.mjId || isCampaignMember));
+  const { game: cardGame, isLoading: isCardGameLoading } = useCardGame(
+    campaign.id,
+    isCardGamesEnabled && !isFeaturesLoading && isCardGameMember
+  );
+  const showCardGameLink = shouldShowCardGameLink({
+    isFeatureEnabled: isCardGamesEnabled,
+    isFeaturesLoading,
+    isCampaignMember: isCardGameMember,
+    isGameLoading: isCardGameLoading,
+    hasGame: Boolean(cardGame),
+  });
 
   // Récupérer l'ID du personnage du joueur (uniquement s'il n'en a qu'un seul)
   useEffect(() => {
@@ -570,6 +590,23 @@ export const CampaignFloatingSearch: React.FC<CampaignFloatingSearchProps> = ({
                     <Dices className="w-4 h-4 mb-1 text-slate-400" />
                     <span>Tour à dé</span>
                   </div>
+                )}
+
+                {/* Jeu de cartes (flag card-games, membre, jeu configuré) */}
+                {showCardGameLink && (
+                  <a
+                    data-testid="card-game-floating-link"
+                    href={`/campaigns/${campaign.id}/card-game`}
+                    onClick={(e) => handleLinkClick(e, `/campaigns/${campaign.id}/card-game`)}
+                    className={`flex flex-col items-center justify-center py-2 px-1.5 rounded-xl text-xs font-semibold transition cursor-pointer border ${
+                      activeTab === 'card-game'
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                        : 'bg-white text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 border-slate-200'
+                    }`}
+                  >
+                    <Spade className="w-4 h-4 mb-1" />
+                    <span>Jeu de cartes</span>
+                  </a>
                 )}
 
                 {/* Mettre à traiter */}

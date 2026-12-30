@@ -23,6 +23,8 @@ import { annonceRoutes } from './controllers/annonce.controller.js';
 import { uploadRoutes } from './controllers/upload.controller.js';
 import { grammarRoutes } from './controllers/grammar.controller.js';
 import { feedbackRoutes } from './controllers/feedback.controller.js';
+import { cardGameRoutes } from './controllers/card-game.controller.js';
+import { cardImageRoutes } from './controllers/card-image.controller.js';
 import { notificationListener } from './listeners/notification.listener.js';
 
 export async function buildApp() {
@@ -98,6 +100,8 @@ export async function buildApp() {
   await app.register(uploadRoutes);
   await app.register(grammarRoutes);
   await app.register(feedbackRoutes);
+  await app.register(cardGameRoutes);
+  await app.register(cardImageRoutes);
 
   return app;
 }

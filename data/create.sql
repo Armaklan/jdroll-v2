@@ -307,6 +307,26 @@ CREATE TABLE `feature_flip` (
 -- --------------------------------------------------------
 
 --
+-- Structure de la table `card_game`
+--
+
+CREATE TABLE `card_game` (
+                             `id` int(10) UNSIGNED NOT NULL,
+                             `campagne_id` int(10) UNSIGNED NOT NULL,
+                             `deck_type` enum('32','54','tarot','custom') NOT NULL,
+                             `players_hand_enabled` tinyint(1) NOT NULL DEFAULT '0',
+                             `players_hand_public` tinyint(1) NOT NULL DEFAULT '0',
+                             `mj_hand_enabled` tinyint(1) NOT NULL DEFAULT '0',
+                             `mj_hand_public` tinyint(1) NOT NULL DEFAULT '0',
+                             `state` longtext NOT NULL,
+                             `version` int(10) UNSIGNED NOT NULL DEFAULT '1',
+                             `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                             `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Structure de la table `last_action`
 --
 
@@ -685,6 +705,13 @@ ALTER TABLE `feature_flip`
   ADD UNIQUE KEY `UNIQ_FEATURE_FLIP_NAME` (`name`);
 
 --
+-- Index pour la table `card_game`
+--
+ALTER TABLE `card_game`
+    ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `UNIQ_CARD_GAME_CAMPAIGN` (`campagne_id`);
+
+--
 -- Index pour la table `last_action`
 --
 ALTER TABLE `last_action`
@@ -867,6 +894,12 @@ ALTER TABLE `feedback_tag`
 --
 ALTER TABLE `feature_flip`
     MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT pour la table `card_game`
+--
+ALTER TABLE `card_game`
+    MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT pour la table `messages`

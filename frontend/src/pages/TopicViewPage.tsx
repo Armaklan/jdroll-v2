@@ -12,6 +12,8 @@ import { UserPseudoLink } from '../components/UserPseudoLink';
 import { PostEditor } from '../components/PostEditor';
 import { editorModeToNumber, editorNumberToMode } from '../utils/editor-mode';
 import { DiceTowerModal } from '../components/DiceTowerModal';
+import { CardGamePostActions } from '../components/CardGamePostActions';
+import { CARD_GAME_FEATURE_FLAG } from '../utils/card-game';
 import { CampaignHeader } from '../components/CampaignHeader';
 import { CampaignFooter } from '../components/CampaignFooter';
 import { GlobalFloatingSearch } from '../components/GlobalFloatingSearch';
@@ -93,6 +95,7 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
   const { user, isAuthenticated } = useAuth();
   const { isFeatureEnabled, isLoading: isFeaturesLoading } = useFeatures();
   const isMarkdownEditorEnabled = isFeatureEnabled('markdown-editor');
+  const isCardGamesEnabled = isFeatureEnabled(CARD_GAME_FEATURE_FLAG);
   const preferredEditorMode: EditorMode =
     isMarkdownEditorEnabled && user?.defaultEditor === 'markdown' ? 'markdown' : 'wysiwyg';
   const [topicDetail, setTopicDetail] = useState<TopicDetail | null>(null);
@@ -825,6 +828,14 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
     } finally {
       setIsRollingDice(false);
     }
+  };
+
+  // Après une action « Jeu de cartes » ayant créé un post : même convention
+  // que handleRollDice (recharger la page 1 et naviguer vers le nouveau post).
+  const handleCardGamePostCreated = async (postId: number) => {
+    const campId = topicDetail?.campagneId ?? (params.campaignId ? Number(params.campaignId) : 0);
+    navigate(`/forum/${campId}/${effectiveTopicId}/page/1#post${postId}`);
+    await fetchTopic(1);
   };
 
   if (isLoading && !topicDetail) {
@@ -1906,6 +1917,18 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
                 </div>
               </form>
             </div>
+
+            {/* Actions Jeu de cartes : même niveau que le bloc de dés, si flag actif,
+                jeu configuré (le composant se masque sinon) et canPost (cette branche) */}
+            {isCardGamesEnabled &&
+              !isFeaturesLoading &&
+              (topicDetail.campagneId ?? 0) > 0 && (
+                <CardGamePostActions
+                  campaignId={topicDetail.campagneId as number}
+                  topicId={effectiveTopicId}
+                  onPostCreated={handleCardGamePostCreated}
+                />
+              )}
 
             {/* Formulaire de publication WYSIWYG */}
             <form

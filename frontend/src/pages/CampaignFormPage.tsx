@@ -25,6 +25,7 @@ import {
   Save,
   Shield,
   Sliders,
+  Spade,
   Upload,
   Users,
   X,
@@ -35,7 +36,9 @@ import {
 import {CharacterSheetRenderer} from '../components/CharacterSheetRenderer';
 import {ProgrammedSheetBuilder} from '../components/ProgrammedSheetBuilder';
 import {CampaignWidgetsConfig} from '../components/CampaignWidgetsConfig';
+import {CampaignCardGameConfig} from '../components/CampaignCardGameConfig';
 import {parseWidgets, serializeWidgets} from '../utils/widgets';
+import {canAccessCardGameAdmin} from '../utils/card-game';
 import {parseTemplateFields, serializeTemplateFields, TemplateField,} from '../utils/character-sheet';
 import {
   GraphicSheetPage,
@@ -128,6 +131,7 @@ export const CampaignFormPage: React.FC<CampaignFormPageProps> = ({ mode: propMo
   const { isFeatureEnabled } = useFeatures();
 
   const isProgrammedSheetEnabled = isFeatureEnabled('programmed-sheet');
+  const isCardGamesEnabled = isFeatureEnabled('card-games');
 
   const isEditMode = propMode === 'edit' || Boolean(params.campaignId);
   const campaignId = params.campaignId ? Number(params.campaignId) : 0;
@@ -231,7 +235,11 @@ export const CampaignFormPage: React.FC<CampaignFormPageProps> = ({ mode: propMo
   const [assistantError, setAssistantError] = useState<string | null>(null);
 
   // Active tab in form
-  const [activeTab, setActiveTab] = useState<'general' | 'gameplay' | 'appearance' | 'sheet' | 'widgets'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'gameplay' | 'appearance' | 'sheet' | 'widgets' | 'card-game'>('general');
+
+  // Onglet « Jeu de cartes » : réservé au MJ propriétaire ou au profil 2,
+  // comme le PUT backend (pas pour un simple profil 1 non propriétaire).
+  const canManageCardGame = canAccessCardGameAdmin(user, mjId);
 
   // Flèches de navigation de la barre d'onglets (scroll horizontal, utile sur mobile)
   const tabsScrollRef = useRef<HTMLDivElement>(null);
@@ -1167,6 +1175,23 @@ export const CampaignFormPage: React.FC<CampaignFormPageProps> = ({ mode: propMo
             </span>
           )}
         </button>
+
+        {/* Onglet Jeu de cartes : édition uniquement, flag card-games,
+            réservé au MJ propriétaire ou profil 2 (comme le PUT backend) */}
+        {isEditMode && isCardGamesEnabled && canManageCardGame && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('card-game')}
+            className={`flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold rounded-t-2xl border-b-2 transition whitespace-nowrap cursor-pointer ${
+              activeTab === 'card-game'
+                ? 'border-indigo-600 text-indigo-600 bg-indigo-50/50'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            <Spade className="w-4 h-4" />
+            <span>Jeu de cartes</span>
+          </button>
+        )}
         </div>
 
         {tabsCanScrollLeft && (
@@ -3004,6 +3029,11 @@ export const CampaignFormPage: React.FC<CampaignFormPageProps> = ({ mode: propMo
             widgets={widgetsList}
             onChange={setWidgetsList}
           />
+        )}
+
+        {/* TAB 6: Jeu de cartes (édition uniquement, flag card-games, MJ propriétaire ou profil 2) */}
+        {activeTab === 'card-game' && isEditMode && isCardGamesEnabled && canManageCardGame && campaignId > 0 && (
+          <CampaignCardGameConfig campaignId={campaignId} />
         )}
 
         {/* Action Bottom Bar */}

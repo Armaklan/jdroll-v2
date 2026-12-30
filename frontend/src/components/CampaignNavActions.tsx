@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useFeatures } from '../contexts/FeatureContext';
+import { useCardGame } from '../hooks/useCardGame';
 import { campaignsApi } from '../api/campaigns';
 import { CampaignSummary } from '../types/campaign';
+import { CARD_GAME_FEATURE_FLAG, shouldShowCardGameLink } from '../utils/card-game';
 import {
   Users,
   MessageCircle,
@@ -16,6 +19,7 @@ import {
   Map,
   DoorOpen,
   User,
+  Spade,
 } from 'lucide-react';
 import { CharacterDetailModal } from './CharacterDetailModal';
 
@@ -26,6 +30,7 @@ export type CampaignNavTab =
   | 'notes'
   | 'cartes'
   | 'carte'
+  | 'card-game'
   | 'none';
 
 export interface CampaignNavActionsProps {
@@ -101,6 +106,21 @@ export const CampaignNavActions: React.FC<CampaignNavActionsProps> = ({
   const isSiteAdmin = Boolean(user && user.profil === 2);
   const isPlayer = Boolean(campaign.userRole === 'player');
   const isCampaignMember = Boolean(user && (isMj || isPlayer));
+
+  // Lien « Jeu de cartes » : flag actif + membre + jeu configuré (jamais pendant les chargements)
+  const { isFeatureEnabled, isLoading: isFeaturesLoading } = useFeatures();
+  const isCardGamesEnabled = isFeatureEnabled(CARD_GAME_FEATURE_FLAG);
+  const { game: cardGame, isLoading: isCardGameLoading } = useCardGame(
+    campaign.id,
+    isCardGamesEnabled && !isFeaturesLoading && isCampaignMember
+  );
+  const showCardGameLink = shouldShowCardGameLink({
+    isFeatureEnabled: isCardGamesEnabled,
+    isFeaturesLoading,
+    isCampaignMember,
+    isGameLoading: isCardGameLoading,
+    hasGame: Boolean(cardGame),
+  });
 
   // Handle link clicks with support for Ctrl+Click, middle click, and right-click "Open in new tab"
   const handleLinkClick = (e: React.MouseEvent, url: string) => {
@@ -297,6 +317,30 @@ export const CampaignNavActions: React.FC<CampaignNavActionsProps> = ({
           <Dices className="w-3.5 h-3.5 text-indigo-500" />
           <span>Tour à dé</span>
         </button>
+      )}
+
+      {/* Link 4.5: Jeu de cartes (flag card-games, membre, jeu configuré) */}
+      {showCardGameLink && (
+        activeTab === 'card-game' ? (
+          <span
+            data-testid="card-game-nav-link"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-semibold text-xs border border-indigo-100"
+          >
+            <Spade className="w-3.5 h-3.5 text-indigo-600" />
+            <span>Jeu de cartes</span>
+          </span>
+        ) : (
+          <a
+            data-testid="card-game-nav-link"
+            href={`/campaigns/${campaign.id}/card-game`}
+            onClick={(e) => handleLinkClick(e, `/campaigns/${campaign.id}/card-game`)}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-700 hover:text-indigo-600 font-semibold text-xs border border-slate-200 shadow-2xs transition cursor-pointer"
+            title="Accéder au jeu de cartes de la campagne"
+          >
+            <Spade className="w-3.5 h-3.5 text-indigo-500" />
+            <span>Jeu de cartes</span>
+          </a>
+        )
       )}
 
       {/* A traiter / Ne plus être à traiter button */}

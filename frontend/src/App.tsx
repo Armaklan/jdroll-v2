@@ -19,6 +19,7 @@ import { CampaignCharactersPage } from './pages/CampaignCharactersPage';
 import { CampaignNotesPage } from './pages/CampaignNotesPage';
 import { CampaignCartesPage } from './pages/CampaignCartesPage';
 import { CampaignCarteViewerPage } from './pages/CampaignCarteViewerPage';
+import { CampaignCardGamePage } from './pages/CampaignCardGamePage';
 import { CampaignFormPage } from './pages/CampaignFormPage';
 import { GeneralForumPage } from './pages/GeneralForumPage';
 import { TopicViewPage } from './pages/TopicViewPage';
@@ -246,6 +247,8 @@ export function AppContent() {
           />
           <Route path="/campaigns/:campaignId/cartes" element={protectedElement(<CampaignCartesPage />)} />
           <Route path="/campaigns/:campaignId/carte" element={<Navigate to={`/campaigns/${location.pathname.split('/')[2] || ''}/cartes`} replace />} />
+          {/* Jeu de cartes (flag card-games) : la page protège elle-même la route directe */}
+          <Route path="/campaigns/:campaignId/card-game" element={protectedElement(<CampaignCardGamePage />)} />
 
           {/* Feedback : pages réservées aux membres authentifiés */}
           <Route path="/feedback" element={protectedElement(<FeedbackListPage />)} />

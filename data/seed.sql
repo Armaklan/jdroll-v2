@@ -23,7 +23,8 @@ INSERT INTO `user` (
 INSERT INTO `version` (`id`, `install_date`) VALUES
 (1, NOW()), (2, NOW()), (3, NOW()), (4, NOW()), (5, NOW()), (6, NOW()),
 (7, NOW()), (8, NOW()), (9, NOW()), (10, NOW()), (11, NOW()), (12, NOW()),
-(13, NOW()), (14, NOW()), (15, NOW()), (16, NOW()), (17, NOW()), (18, NOW()), (19, NOW());
+(13, NOW()), (14, NOW()), (15, NOW()), (16, NOW()), (17, NOW()), (18, NOW()), (19, NOW()),
+(20, NOW());
 
 -- Campagnes de test
 INSERT INTO `campagne` (
@@ -136,7 +137,8 @@ INSERT INTO `feature_flip` (`name`, `description`, `enabled`) VALUES
 ('programmed-sheet', 'Module de fiche de personnage programmée (construction de fiche par pages, sections et composants)', 0),
 ('assistant-mj', 'Rôle de MJ Assistant : le MJ peut promouvoir un joueur qui hérite de tous ses droits sauf l''administration de la campagne', 0),
 ('grammar-checker', 'Correcteur grammatical LanguageTool intégré à l''éditeur Wysiwyg', 0),
-('markdown-editor', 'Éditeur Markdown avec aperçu visuel et switch WYSIWYG pour les messages', 0);
+('markdown-editor', 'Éditeur Markdown avec aperçu visuel et switch WYSIWYG pour les messages', 0),
+('card-games', 'Jeu de cartes expérimental par campagne (decks 32/54/tarot/personnalisé, mains, pioche, défausse et posts de topic)', 0);
 
 -- Tags Feedback initiaux (les trois premiers sont en accès rapide)
 INSERT INTO `feedback_tag` (`name`, `is_quick_access`) VALUES

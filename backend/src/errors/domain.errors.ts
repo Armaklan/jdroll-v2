@@ -151,3 +151,27 @@ export class ExpiredPasswordResetTokenError extends DomainError {
     super(message);
   }
 }
+
+export class CardGameNotFoundError extends DomainError {
+  constructor(message = "Aucun jeu de cartes n'est configuré pour cette campagne") {
+    super(message);
+  }
+}
+
+export class EmptyDeckError extends DomainError {
+  constructor(message = 'La pioche est vide : demandez au MJ de mélanger la défausse') {
+    super(message);
+  }
+}
+
+export class CardNotInHandError extends DomainError {
+  constructor(message = 'Cette carte ne se trouve pas dans la main concernée') {
+    super(message);
+  }
+}
+
+export class CardGameConflictError extends DomainError {
+  constructor(message = 'Le jeu de cartes a été modifié simultanément, veuillez réessayer') {
+    super(message);
+  }
+}
