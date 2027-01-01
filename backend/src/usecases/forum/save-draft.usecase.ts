@@ -1,4 +1,5 @@
 import { IForumRepository, forumRepository } from '../../repositories/forum.repository.js';
+import { canUserReadTopic } from '../../services/topic-access.service.js';
 import { TopicDraft } from '../../types/index.js';
 import {
   TopicNotFoundError,
@@ -43,12 +44,9 @@ export class SaveDraftUseCase {
       const isParticipant = isMj
         ? true
         : await this.forumRepo.isUserCampaignParticipant(topic.campagneId, dto.userId);
-      const isCanRead = isMj
-        ? true
-        : await this.forumRepo.isUserTopicCanRead(topic.id, dto.userId);
 
       if (isPrivateVal === 1) {
-        if (!isMj && !isCanRead) {
+        if (!(await canUserReadTopic(this.forumRepo, topic, dto.userId))) {
           throw new ForbiddenError("Vous n'êtes pas autorisé à poster dans ce sujet privé");
         }
       } else if (isPrivateVal === 0) {
@@ -70,8 +68,7 @@ export class SaveDraftUseCase {
     } else {
       // Forum Général
       if (isPrivateVal === 1) {
-        const isCanRead = await this.forumRepo.isUserTopicCanRead(topic.id, dto.userId);
-        if (!isCanRead) {
+        if (!(await canUserReadTopic(this.forumRepo, topic, dto.userId))) {
           throw new ForbiddenError("Vous n'êtes pas autorisé à poster dans ce sujet privé");
         }
       }

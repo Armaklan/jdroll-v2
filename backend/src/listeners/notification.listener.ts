@@ -58,6 +58,28 @@ export class NotificationListener {
     );
   }
 
+  private async addPrivateCampaignTopicRecipients(
+    recipientIds: Set<number>,
+    campaignId: number,
+    topicId: number,
+    mjId: number
+  ): Promise<void> {
+    recipientIds.add(mjId);
+
+    const [canReadUsers, participants, observers] = await Promise.all([
+      this.forumRepo.getTopicCanReadUsers(topicId),
+      this.campaignRepo.findCampaignParticipants(campaignId),
+      this.campaignRepo.findCampaignObservers(campaignId),
+    ]);
+    const activeUserIds = new Set([...participants, ...observers].map((user) => user.id));
+
+    for (const user of canReadUsers) {
+      if (activeUserIds.has(user.id)) {
+        recipientIds.add(user.id);
+      }
+    }
+  }
+
   async handlePostCreated(event: PostCreatedEvent): Promise<void> {
     const recipientIds = new Set<number>();
 
@@ -68,11 +90,12 @@ export class NotificationListener {
       campaignName = campaign.name;
 
       if (event.isPrivate === 1) {
-        recipientIds.add(campaign.mjId);
-        const canReadUsers = await this.forumRepo.getTopicCanReadUsers(event.topicId);
-        for (const user of canReadUsers) {
-          recipientIds.add(user.id);
-        }
+        await this.addPrivateCampaignTopicRecipients(
+          recipientIds,
+          event.campagneId,
+          event.topicId,
+          campaign.mjId
+        );
       } else {
         recipientIds.add(campaign.mjId);
         const participants = await this.campaignRepo.findCampaignParticipants(event.campagneId);
@@ -148,11 +171,12 @@ export class NotificationListener {
         campaignName = campaign.name;
 
         if (event.isPrivate === 1) {
-          recipientIds.add(campaign.mjId);
-          const canReadUsers = await this.forumRepo.getTopicCanReadUsers(event.topicId);
-          for (const user of canReadUsers) {
-            recipientIds.add(user.id);
-          }
+          await this.addPrivateCampaignTopicRecipients(
+            recipientIds,
+            event.campagneId,
+            event.topicId,
+            campaign.mjId
+          );
         } else {
           recipientIds.add(campaign.mjId);
           const participants = await this.campaignRepo.findCampaignParticipants(event.campagneId);

@@ -2,6 +2,7 @@ import type { IForumRepository } from '../../repositories/forum.repository.js';
 import type { IEventBus } from '../../events/event-bus.js';
 import type { ForumPost, RawTopicDetail } from '../../types/index.js';
 import type { CardGameCard } from '../../types/card-game.js';
+import { canUserReadTopic } from '../../services/topic-access.service.js';
 import {
   ForbiddenError,
   TopicClosedError,
@@ -42,8 +43,7 @@ export async function assertCardGameTopicAccess(
 
   const isPrivateVal = Number(topic.isPrivate || 0);
   if (isPrivateVal === 1) {
-    const isCanRead = isMj ? true : await forumRepo.isUserTopicCanRead(topic.id, params.userId);
-    if (!isMj && !isCanRead) {
+    if (!(await canUserReadTopic(forumRepo, topic, params.userId))) {
       throw new ForbiddenError("Vous n'êtes pas autorisé à jouer aux cartes dans ce sujet privé");
     }
   } else if (isPrivateVal === 0) {

@@ -136,6 +136,7 @@ export class FakeForumRepository {
   calls: string[] = [];
   mjUserIds: Set<number> = new Set([MJ_ID]);
   participantIds: Set<number> = new Set([PLAYER_ID, OTHER_PLAYER_ID]);
+  observerIds: Set<number> = new Set();
   canReadUserIds: Set<number> = new Set();
   private nextPostId = 1;
 
@@ -153,6 +154,10 @@ export class FakeForumRepository {
 
   async isUserCampaignParticipant(_campagneId: number, userId: number): Promise<boolean> {
     return this.participantIds.has(userId);
+  }
+
+  async isUserCampaignObserver(_campagneId: number, userId: number): Promise<boolean> {
+    return this.observerIds.has(userId);
   }
 
   async isUserTopicCanRead(_topicId: number, userId: number): Promise<boolean> {

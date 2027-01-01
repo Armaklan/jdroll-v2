@@ -127,6 +127,32 @@ describe('assertCardGameTopicAccess', () => {
     assert.equal(topic.id, 100);
   });
 
+  it('refuse un sujet privé à un ancien participant encore dans can_read', async () => {
+    forum.topics.push(makeTopic({ id: 100, isPrivate: 1 }));
+    forum.canReadUserIds.add(PLAYER_ID);
+    forum.participantIds.delete(PLAYER_ID);
+
+    await assert.rejects(
+      () => assertCardGameTopicAccess(forum.asRepository(), { topicId: 100, campaignId: CAMPAIGN_ID, userId: PLAYER_ID }),
+      ForbiddenError
+    );
+  });
+
+  it('autorise un sujet privé à un observateur associé', async () => {
+    forum.topics.push(makeTopic({ id: 100, isPrivate: 1 }));
+    forum.canReadUserIds.add(PLAYER_ID);
+    forum.participantIds.delete(PLAYER_ID);
+    forum.observerIds.add(PLAYER_ID);
+
+    const topic = await assertCardGameTopicAccess(forum.asRepository(), {
+      topicId: 100,
+      campaignId: CAMPAIGN_ID,
+      userId: PLAYER_ID,
+    });
+
+    assert.equal(topic.id, 100);
+  });
+
   it('refuse un sujet public a un non-participant', async () => {
     forum.topics.push(makeTopic({ id: 100, isPrivate: 0 }));
     forum.participantIds.delete(PLAYER_ID);

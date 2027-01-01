@@ -10,6 +10,29 @@ import {
   TopicDraft,
 } from '../types/index.js';
 
+/*
+ * Dans les requêtes de liste/recherche, `can_read` ne donne accès à un sujet
+ * privé de campagne que si son bénéficiaire y est encore participant ou
+ * observateur. Pour le forum général, `s.campagne_id IS NULL` conserve la
+ * règle historique basée uniquement sur `can_read`.
+ */
+const CAN_READ_ACTIVE_MEMBERSHIP_SQL = `
+            AND (
+              s.campagne_id IS NULL
+              OR EXISTS (
+                SELECT 1 FROM campagne_participant cp
+                WHERE cp.campagne_id = s.campagne_id
+                  AND cp.user_id = cr.user_id
+                  AND cp.statut >= 1
+              )
+              OR EXISTS (
+                SELECT 1 FROM campagne_favoris cf
+                WHERE cf.campagne_id = s.campagne_id
+                  AND cf.user_id = cr.user_id
+              )
+            )
+`;
+
 export interface IForumRepository {
   findSectionsByCampaignId(campaignId: number | null, userId?: number): Promise<ForumSectionSummary[]>;
   findSectionById(sectionId: number): Promise<{ id: number; campagneId: number | null; title: string; ordre: number; defaultCollapse: boolean; banniere: string } | null>;
@@ -46,6 +69,7 @@ export interface IForumRepository {
    */
   userHasMjRights(campagneId: number, userId: number): Promise<boolean>;
   isUserCampaignParticipant(campagneId: number, userId: number): Promise<boolean>;
+  isUserCampaignObserver?(campagneId: number, userId: number): Promise<boolean>;
   findPersoById(persoId: number): Promise<CharacterSummary | null>;
   getTopicCanReadUsers(topicId: number): Promise<TopicUserSummary[]>;
   getCanReadUsersByTopicIds(topicIds: number[]): Promise<Map<number, TopicUserSummary[]>>;
@@ -123,7 +147,11 @@ export class MysqlForumRepository implements IForumRepository {
       WHERE ${isGeneral ? 's.campagne_id IS NULL' : 's.campagne_id = ?'}
         AND (
           t.is_private != 1
-          OR (? > 0 AND EXISTS (SELECT 1 FROM can_read cr WHERE cr.topic_id = t.id AND cr.user_id = ?))
+          OR (? > 0 AND EXISTS (
+            SELECT 1 FROM can_read cr
+            WHERE cr.topic_id = t.id AND cr.user_id = ?
+            ${CAN_READ_ACTIVE_MEMBERSHIP_SQL}
+          ))
           OR (
             ? > 0
             AND s.campagne_id IS NOT NULL
@@ -764,6 +792,12 @@ export class MysqlForumRepository implements IForumRepository {
     return Boolean(row);
   }
 
+  async isUserCampaignObserver(campagneId: number, userId: number): Promise<boolean> {
+    const sql = `SELECT user_id AS userId FROM campagne_favoris WHERE campagne_id = ? AND user_id = ?`;
+    const row = await queryOne<{ userId: number }>(sql, [campagneId, userId]);
+    return Boolean(row);
+  }
+
   async findPersoById(persoId: number): Promise<CharacterSummary | null> {
     const sql = `
       SELECT 
@@ -1265,7 +1299,11 @@ export class MysqlForumRepository implements IForumRepository {
         AND (
           t.is_private != 1
           OR ? = 1
-          OR (? > 0 AND EXISTS (SELECT 1 FROM can_read cr WHERE cr.topic_id = t.id AND cr.user_id = ?))
+          OR (? > 0 AND EXISTS (
+            SELECT 1 FROM can_read cr
+            WHERE cr.topic_id = t.id AND cr.user_id = ?
+            ${CAN_READ_ACTIVE_MEMBERSHIP_SQL}
+          ))
         )
         ${hasQuery ? 'AND LOWER(t.title) LIKE LOWER(?)' : ''}
       ORDER BY t.stickable DESC, t.ordre ASC, t.id DESC

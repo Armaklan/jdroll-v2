@@ -327,6 +327,31 @@ describe('UpdatePostUseCase', () => {
     );
   });
 
+  it('interdit la modification d un post privé à un ancien participant encore dans can_read', async () => {
+    mockForumRepo.findTopicById = async () => ({ ...mockTopic, isPrivate: 1 });
+    mockForumRepo.isUserCampaignParticipant = async () => false;
+
+    await assert.rejects(
+      useCase.execute({ postId: 101, userId: 2, content: 'Modification après départ' }),
+      ForbiddenError
+    );
+    assert.equal(postsStore.get(101)?.content, 'Message initial du joueur 2');
+  });
+
+  it('autorise la modification d un post privé à un observateur associé', async () => {
+    mockForumRepo.findTopicById = async () => ({ ...mockTopic, isPrivate: 1 });
+    mockForumRepo.isUserCampaignParticipant = async () => false;
+    mockForumRepo.isUserCampaignObserver = async () => true;
+
+    const updated = await useCase.execute({
+      postId: 101,
+      userId: 2,
+      content: 'Modification observateur',
+    });
+
+    assert.equal(updated.content, 'Modification observateur');
+  });
+
   it('devrait renvoyer PostNotFoundError si le message n’existe pas', async () => {
     await assert.rejects(
       async () => {
@@ -351,6 +376,25 @@ describe('UpdatePostUseCase', () => {
     });
 
     assert.equal(updated.content, 'Message forum général modifié');
+  });
+
+  it('préserve la modération administrateur sur un sujet privé du forum général', async () => {
+    mockForumRepo.findTopicById = async () => ({
+      ...mockTopic,
+      id: 20,
+      campagneId: null,
+      isPrivate: 1,
+    });
+    mockForumRepo.isUserTopicCanRead = async () => false;
+
+    const updated = await useCase.execute({
+      postId: 104,
+      userId: 10,
+      userProfil: 2,
+      content: 'Modération administrateur préservée',
+    });
+
+    assert.equal(updated.content, 'Modération administrateur préservée');
   });
 
   it('devrait permettre à un administrateur de modifier le message d’un autre utilisateur sur le forum général', async () => {

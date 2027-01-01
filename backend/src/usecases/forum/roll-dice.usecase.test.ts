@@ -276,6 +276,28 @@ describe('RollDiceUseCase', () => {
     );
   });
 
+  it('interdit un jet privé à un ancien participant encore dans can_read', async () => {
+    mockForumRepo.findTopicById = async () => ({ ...mockTopic, isPrivate: 1 });
+    mockForumRepo.isUserTopicCanRead = async () => true;
+    mockForumRepo.isUserCampaignParticipant = async () => false;
+
+    await assert.rejects(
+      useCase.execute({ topicId: 10, userId: 2, formula: '1d20' }),
+      ForbiddenError
+    );
+  });
+
+  it('autorise un jet privé à un observateur associé', async () => {
+    mockForumRepo.findTopicById = async () => ({ ...mockTopic, isPrivate: 1 });
+    mockForumRepo.isUserTopicCanRead = async () => true;
+    mockForumRepo.isUserCampaignParticipant = async () => false;
+    mockForumRepo.isUserCampaignObserver = async () => true;
+
+    const result = await useCase.execute({ topicId: 10, userId: 2, formula: '1d20' });
+
+    assert.equal(result.post.topicId, 10);
+  });
+
   it('lève une TopicNotFoundError si le topic n’existe pas', async () => {
     await assert.rejects(
       useCase.execute({

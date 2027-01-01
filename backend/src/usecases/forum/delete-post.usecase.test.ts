@@ -293,6 +293,26 @@ describe('DeletePostUseCase', () => {
     assert.equal(postsStore.has(992), false);
   });
 
+  it('préserve la modération administrateur sur un sujet privé du forum général', async () => {
+    mockForumRepo.findTopicById = async () => ({
+      ...mockTopic,
+      id: 20,
+      campagneId: null,
+      isPrivate: 1,
+      lastPostId: topicLastPostMap.get(20) ?? null,
+    });
+    mockForumRepo.isUserTopicCanRead = async () => false;
+
+    const result = await useCase.execute({
+      postId: 201,
+      userId: 10,
+      userProfil: 2,
+    });
+
+    assert.equal(result.success, true);
+    assert.equal(postsStore.has(201), false);
+  });
+
   it('devrait permettre à un administrateur de supprimer n’importe quel message sur le forum général', async () => {
     const result = await useCase.execute({
       postId: 201, // Pas le dernier, créé par joueur 2
@@ -302,6 +322,28 @@ describe('DeletePostUseCase', () => {
 
     assert.equal(result.success, true);
     assert.equal(postsStore.has(201), false);
+  });
+
+  it('interdit la suppression d un post privé à un ancien participant encore dans can_read', async () => {
+    mockForumRepo.findTopicById = async () => ({ ...mockTopic, isPrivate: 1 });
+    mockForumRepo.isUserCampaignParticipant = async () => false;
+
+    await assert.rejects(
+      useCase.execute({ postId: 102, userId: 2 }),
+      ForbiddenError
+    );
+    assert.equal(postsStore.has(102), true);
+  });
+
+  it('autorise la suppression d un post privé à un observateur associé', async () => {
+    mockForumRepo.findTopicById = async () => ({ ...mockTopic, isPrivate: 1 });
+    mockForumRepo.isUserCampaignParticipant = async () => false;
+    mockForumRepo.isUserCampaignObserver = async () => true;
+
+    const result = await useCase.execute({ postId: 102, userId: 2 });
+
+    assert.equal(result.success, true);
+    assert.equal(postsStore.has(102), false);
   });
 
   it('devrait renvoyer PostNotFoundError si le message n’existe pas', async () => {

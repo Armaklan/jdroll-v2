@@ -49,7 +49,10 @@ const otherTopic: RawTopicDetail = {
   id: 202,
 };
 
-function buildMockForumRepo(): IForumRepository {
+function buildMockForumRepo(
+  participantIds: Set<number> = new Set([2]),
+  observerIds: Set<number> = new Set()
+): IForumRepository {
   return {
     findTopicById: async (topicId: number) => {
       if (topicId === publicTopic.id) return publicTopic;
@@ -59,6 +62,10 @@ function buildMockForumRepo(): IForumRepository {
     },
     userHasMjRights: async (campagneId: number, userId: number) =>
       campagneId === 1 && userId === 1,
+    isUserCampaignParticipant: async (_campagneId: number, userId: number) =>
+      participantIds.has(userId),
+    isUserCampaignObserver: async (_campagneId: number, userId: number) =>
+      observerIds.has(userId),
     isUserTopicCanRead: async (topicId: number, userId: number) =>
       topicId === 301 && userId === 2,
   } as unknown as IForumRepository;
@@ -69,9 +76,11 @@ describe('TopicWebSocketService', () => {
   const userB = { id: 2, username: 'bob', mail: 'b@test.local', profil: 0 };
   const userC = { id: 3, username: 'carol', mail: 'c@test.local', profil: 0 };
 
-  const buildService = (): { service: TopicWebSocketService; eventBus: IEventBus } => {
+  const buildService = (
+    forumRepo: IForumRepository = buildMockForumRepo()
+  ): { service: TopicWebSocketService; eventBus: IEventBus } => {
     const eventBus = new DomainEventBus();
-    const service = new TopicWebSocketService(eventBus, buildMockForumRepo());
+    const service = new TopicWebSocketService(eventBus, forumRepo);
     service.register();
     return { service, eventBus };
   };
@@ -153,6 +162,53 @@ describe('TopicWebSocketService', () => {
 
     assert.equal(mjSocket.lastMessage().type, 'subscribed');
     assert.equal(readerSocket.lastMessage().type, 'subscribed');
+  });
+
+  it('refuse la souscription privée à un ancien participant encore dans can_read', async () => {
+    const { service } = buildService(buildMockForumRepo(new Set(), new Set()));
+    const socket = new MockWebSocket();
+
+    await service.handleConnection(socket as any, userB);
+    socket.emit('message', JSON.stringify({ type: 'subscribe_topic', topicId: 301 }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    assert.equal(socket.lastMessage().type, 'error');
+  });
+
+  it('autorise la souscription privée à un observateur associé', async () => {
+    const { service } = buildService(buildMockForumRepo(new Set(), new Set([2])));
+    const socket = new MockWebSocket();
+
+    await service.handleConnection(socket as any, userB);
+    socket.emit('message', JSON.stringify({ type: 'subscribe_topic', topicId: 301 }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    assert.equal(socket.lastMessage().type, 'subscribed');
+  });
+
+  it('révoque une souscription privée lorsque le participant quitte la campagne', async () => {
+    const participantIds = new Set([2]);
+    const { service, eventBus } = buildService(buildMockForumRepo(participantIds));
+    const socket = new MockWebSocket();
+
+    await service.handleConnection(socket as any, userB);
+    socket.emit('message', JSON.stringify({ type: 'subscribe_topic', topicId: 301 }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(socket.lastMessage().type, 'subscribed');
+
+    participantIds.delete(2);
+    const messageCountBefore = socket.sentMessages.length;
+    await eventBus.publish({
+      name: 'PostCreated',
+      postId: 505,
+      topicId: 301,
+      campagneId: 1,
+      userId: 1,
+      topicTitle: 'Sujet privé',
+      isPrivate: 1,
+    });
+
+    assert.equal(socket.sentMessages.length, messageCountBefore);
   });
 
   it('refuse la souscription à un sujet inexistant', async () => {

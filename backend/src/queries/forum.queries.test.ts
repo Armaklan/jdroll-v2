@@ -232,6 +232,7 @@ class MockCampaignRepository implements ICampaignRepository {
 class MockForumRepository implements IForumRepository {
   public allPosts: ForumPost[] = [];
   public lastReadPostId: number | null = null;
+  public observerIds = new Set<number>();
   public markTopicAsReadCalls: Array<{ topicId: number; userId: number; postId: number }> = [];
 
   constructor(
@@ -321,6 +322,10 @@ class MockForumRepository implements IForumRepository {
 
   async isUserCampaignParticipant(_campagneId: number, userId: number): Promise<boolean> {
     return userId === 2;
+  }
+
+  async isUserCampaignObserver(_campagneId: number, userId: number): Promise<boolean> {
+    return this.observerIds.has(userId);
   }
 
   async findSectionById(sectionId: number): Promise<any> {
@@ -999,6 +1004,63 @@ describe('ForumQueries', () => {
     assert.equal(playerResult.canPost, true);
   });
 
+  it('refuse la lecture d un sujet privé de campagne à un ancien participant encore dans can_read', async () => {
+    const privateTopic: RawTopicDetail = {
+      id: 301,
+      sectionId: 10,
+      sectionTitle: 'Général & Règles',
+      campagneId: 1,
+      campaignTitle: 'La Malédiction de Strahd',
+      title: 'Secret de campagne',
+      stickable: 0,
+      isPrivate: 1,
+      isClosed: 0,
+      ordre: 1,
+    };
+    const forumRepo = new MockForumRepository(mockSections, privateTopic, 2, null);
+    forumRepo.isUserCampaignParticipant = async () => false;
+    const queries = new ForumQueries(
+      new MockCampaignRepository(mockCampaign),
+      forumRepo,
+      new MockAbsenceRepository(),
+      stubPermissions()
+    );
+
+    await assert.rejects(
+      () => queries.getTopicPosts(301, 1, 2),
+      (err: any) => err instanceof ForbiddenError
+    );
+  });
+
+  it('conserve l accès d un observateur associé à un sujet privé de campagne', async () => {
+    const privateTopic: RawTopicDetail = {
+      id: 301,
+      sectionId: 10,
+      sectionTitle: 'Général & Règles',
+      campagneId: 1,
+      campaignTitle: 'La Malédiction de Strahd',
+      title: 'Secret de campagne',
+      stickable: 0,
+      isPrivate: 1,
+      isClosed: 0,
+      ordre: 1,
+    };
+    const forumRepo = new MockForumRepository(mockSections, privateTopic, 2, null);
+    forumRepo.isUserCampaignParticipant = async () => false;
+    forumRepo.observerIds.add(2);
+    const queries = new ForumQueries(
+      new MockCampaignRepository(mockCampaign),
+      forumRepo,
+      new MockAbsenceRepository(),
+      stubPermissions()
+    );
+
+    const result = await queries.getTopicPosts(301, 1, 2);
+
+    assert.equal(result.isPrivate, 1);
+    assert.equal(result.canPost, true);
+  });
+
   it('gère la visibilité des widgets des personnages dans les messages du forum', async () => {
     const postWithPerso1: ForumPost = {
       id: 501,
@@ -1246,6 +1308,34 @@ describe('ForumQueries', () => {
       // User 999 n'est ni MJ ni autorisé
       await assert.rejects(
         () => queries.getTopicForExport(301, 999),
+        (err: any) => err instanceof ForbiddenError
+      );
+    });
+
+    it('devrait refuser l export d un sujet privé à un ancien participant encore dans can_read', async () => {
+      const privateTopic: RawTopicDetail = {
+        id: 301,
+        sectionId: 10,
+        sectionTitle: 'Général & Règles',
+        campagneId: 1,
+        campaignTitle: 'La Malédiction de Strahd',
+        title: 'Secret de campagne',
+        stickable: 0,
+        isPrivate: 1,
+        isClosed: 0,
+        ordre: 1,
+      };
+      const forumRepo = new MockForumRepository(mockSections, privateTopic, 2, null);
+      forumRepo.isUserCampaignParticipant = async () => false;
+      const queries = new ForumQueries(
+        new MockCampaignRepository(mockCampaign),
+        forumRepo,
+        new MockAbsenceRepository(),
+        stubPermissions()
+      );
+
+      await assert.rejects(
+        () => queries.getTopicForExport(301, 2),
         (err: any) => err instanceof ForbiddenError
       );
     });

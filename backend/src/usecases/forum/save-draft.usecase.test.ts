@@ -172,6 +172,17 @@ describe('SaveDraftUseCase', () => {
     assert.deepEqual(deletedDrafts, [{ topicId: 10, userId: 2 }]);
   });
 
+  it('interdit le brouillon privé à un ancien participant encore dans can_read', async () => {
+    mockForumRepo.findTopicById = async () => ({ ...mockTopic, isPrivate: 1 });
+    mockForumRepo.isUserTopicCanRead = async () => true;
+    mockForumRepo.isUserCampaignParticipant = async () => false;
+
+    await assert.rejects(
+      useCase.execute({ topicId: 10, userId: 2, content: 'Brouillon après départ' }),
+      ForbiddenError
+    );
+  });
+
   it('lève TopicNotFoundError si le topic n existe pas', async () => {
     await assert.rejects(
       () =>

@@ -42,11 +42,23 @@ describe('NotificationListener', () => {
     { id: 2, username: 'Player2', avatar: '' },
   ];
 
+  const mockFormerParticipant = { id: 5, username: 'FormerPlayer5', avatar: '' };
+  const mockCanReadUsersByTopic: Record<number, Array<{ id: number; username: string; avatar: string }>> = {
+    20: mockCanReadUsers,
+    21: [mockFormerParticipant],
+    22: [
+      ...mockCanReadUsers,
+      { id: 4, username: 'Observer4', avatar: '' },
+      mockFormerParticipant,
+    ],
+  };
+
   const mockUsers = {
     1: { id: 1, username: 'MJ_User', mail: '', avatar: '', description: '', profil: 0, titre: '', subscribe_date: '', birthDate: null, notif_mp: 1, notif_inscription: 1, notif_perso: 1, notif_message: 1 },
     2: { id: 2, username: 'Player2', mail: '', avatar: '', description: '', profil: 0, titre: '', subscribe_date: '', birthDate: null, notif_mp: 1, notif_inscription: 1, notif_perso: 1, notif_message: 1 },
     3: { id: 3, username: 'Player3', mail: '', avatar: '', description: '', profil: 0, titre: '', subscribe_date: '', birthDate: null, notif_mp: 1, notif_inscription: 1, notif_perso: 1, notif_message: 1 },
     4: { id: 4, username: 'Observer4', mail: '', avatar: '', description: '', profil: 0, titre: '', subscribe_date: '', birthDate: null, notif_mp: 1, notif_inscription: 1, notif_perso: 1, notif_message: 1 },
+    5: { id: 5, username: 'FormerPlayer5', mail: '', avatar: '', description: '', profil: 0, titre: '', subscribe_date: '', birthDate: null, notif_mp: 1, notif_inscription: 1, notif_perso: 1, notif_message: 1 },
   };
 
   beforeEach(() => {
@@ -60,7 +72,7 @@ describe('NotificationListener', () => {
     };
 
     const mockForumRepo: Partial<IForumRepository> = {
-      getTopicCanReadUsers: async (topicId: number) => (topicId === 20 ? mockCanReadUsers : []),
+      getTopicCanReadUsers: async (topicId: number) => mockCanReadUsersByTopic[topicId] || [],
     };
 
     const mockUserRepo: Partial<IUserRepository> = {
@@ -157,6 +169,35 @@ describe('NotificationListener', () => {
       assert.equal(notificationsCreated[0].url, '/forum/100/20/page/1#post11');
     });
 
+    it('should not notify a former participant still associated with a private campaign topic', async () => {
+      await eventBus.publish({
+        name: 'PostCreated',
+        postId: 13,
+        topicId: 21,
+        campagneId: 100,
+        userId: 1,
+        topicTitle: 'Sujet privé',
+        isPrivate: 1,
+      });
+
+      assert.equal(notificationsCreated.length, 0);
+    });
+
+    it('should notify an observer associated with a private campaign topic but not a former participant', async () => {
+      await eventBus.publish({
+        name: 'PostCreated',
+        postId: 14,
+        topicId: 22,
+        campagneId: 100,
+        userId: 1,
+        topicTitle: 'Sujet privé',
+        isPrivate: 1,
+      });
+
+      const notifiedUserIds = notificationsCreated.map((n) => n.userId).sort();
+      assert.deepEqual(notifiedUserIds, [2, 4]);
+    });
+
     it('should notify with Forum prefix when topic is outside a campaign', async () => {
       await eventBus.publish({
         name: 'PostCreated',
@@ -241,6 +282,23 @@ describe('NotificationListener', () => {
         notificationsCreated[0].content,
         'Nouveau jet de dé dans le sujet <a href="/forum/100/15/page/1">Combat</a>'
       );
+    });
+    it('should filter private campaign topic roll recipients by current participation or observation', async () => {
+      await eventBus.publish({
+        name: 'RollCreated',
+        rollId: 53,
+        campagneId: 100,
+        userId: 1,
+        topicId: 22,
+        topicTitle: 'Sujet privé',
+        isPrivate: 1,
+        isTower: false,
+        formula: '1d20',
+        result: '15',
+      });
+
+      const notifiedUserIds = notificationsCreated.map((n) => n.userId).sort();
+      assert.deepEqual(notifiedUserIds, [2, 4]);
     });
   });
 

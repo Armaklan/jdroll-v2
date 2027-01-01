@@ -4,6 +4,7 @@ import { IAbsenceRepository, absenceRepository } from '../repositories/absence.r
 import { CampaignForumData, GeneralForumData, RecentGeneralTopicsData, TopicDetail, TopicExportData, CharacterSummary, CampaignSummary, TopicUserSummary, CampaignParticipant } from '../types/index.js';
 import { CampaignNotFoundError, TopicNotFoundError, ForbiddenError } from '../errors/domain.errors.js';
 import { CampaignPermissionService, campaignPermissionService } from '../services/campaign-permission.service.js';
+import { canUserReadTopic } from '../services/topic-access.service.js';
 
 export class ForumQueries {
   constructor(
@@ -136,22 +137,9 @@ export class ForumQueries {
       isPrivateVal = 2;
     }
 
-    if (isPrivateVal === 1) {
-      if (!userId) {
-        throw new ForbiddenError("Vous n'avez pas accès à ce sujet privé");
-      }
-      if (topic.campagneId && topic.campagneId > 0) {
-        const isMj = await this.forumRepo.userHasMjRights(topic.campagneId, userId);
-        const isCanRead = isMj ? true : await this.forumRepo.isUserTopicCanRead(topic.id, userId);
-        if (!isMj && !isCanRead) {
-          throw new ForbiddenError("Vous n'avez pas accès à ce sujet privé");
-        }
-      } else {
-        const isCanRead = await this.forumRepo.isUserTopicCanRead(topic.id, userId);
-        if (!isCanRead) {
-          throw new ForbiddenError("Vous n'avez pas accès à ce sujet privé");
-        }
-      }
+    const hasTopicAccess = isPrivateVal !== 1 || await canUserReadTopic(this.forumRepo, topic, userId);
+    if (!hasTopicAccess) {
+      throw new ForbiddenError("Vous n'avez pas accès à ce sujet privé");
     }
 
     const totalPosts = await this.forumRepo.countPostsByTopicId(topicId);
@@ -274,8 +262,7 @@ export class ForumQueries {
 
         if (!isClosed || isMj) {
           if (isPrivateVal === 1) {
-            const isCanRead = isMj ? true : await this.forumRepo.isUserTopicCanRead(topic.id, userId);
-            if (isMj || isCanRead) canPost = true;
+            if (hasTopicAccess) canPost = true;
           } else if (isPrivateVal === 0) {
             if (isMj || isParticipant) canPost = true;
           } else if (isPrivateVal === 2) {
@@ -287,8 +274,7 @@ export class ForumQueries {
         availableCharacters = [];
         if (!isClosed) {
           if (isPrivateVal === 1) {
-            const isCanRead = await this.forumRepo.isUserTopicCanRead(topic.id, userId);
-            if (isCanRead) canPost = true;
+            if (hasTopicAccess) canPost = true;
           } else {
             canPost = true;
           }
@@ -410,22 +396,8 @@ export class ForumQueries {
     }
 
     // Contrôle d'accès pour les sujets privés (même logique que getTopicPosts)
-    if (isPrivateVal === 1) {
-      if (!userId) {
-        throw new ForbiddenError("Vous n'avez pas accès à ce sujet privé");
-      }
-      if (topic.campagneId && topic.campagneId > 0) {
-        const isMj = await this.forumRepo.userHasMjRights(topic.campagneId, userId);
-        const isCanRead = isMj ? true : await this.forumRepo.isUserTopicCanRead(topic.id, userId);
-        if (!isMj && !isCanRead) {
-          throw new ForbiddenError("Vous n'avez pas accès à ce sujet privé");
-        }
-      } else {
-        const isCanRead = await this.forumRepo.isUserTopicCanRead(topic.id, userId);
-        if (!isCanRead) {
-          throw new ForbiddenError("Vous n'avez pas accès à ce sujet privé");
-        }
-      }
+    if (isPrivateVal === 1 && !(await canUserReadTopic(this.forumRepo, topic, userId))) {
+      throw new ForbiddenError("Vous n'avez pas accès à ce sujet privé");
     }
 
     // Récupérer TOUS les messages sans pagination (offset 0, limit = total)

@@ -282,6 +282,32 @@ describe('CreatePostUseCase', () => {
     assert.equal(post.user.id, 2);
   });
 
+  it('interdit à un ancien participant de poster dans un sujet privé même s il est dans can_read', async () => {
+    mockForumRepo.isUserCampaignParticipant = async () => false;
+
+    await assert.rejects(
+      () => useCase.execute({
+        topicId: 15,
+        userId: 2,
+        content: '<p>Message après départ</p>',
+      }),
+      (err: any) => err instanceof ForbiddenError
+    );
+  });
+
+  it('permet à un observateur associé de poster dans un sujet privé', async () => {
+    mockForumRepo.isUserCampaignParticipant = async () => false;
+    mockForumRepo.isUserCampaignObserver = async () => true;
+
+    const post = await useCase.execute({
+      topicId: 15,
+      userId: 2,
+      content: '<p>Message observateur</p>',
+    });
+
+    assert.equal(post.user.id, 2);
+  });
+
   it('interdit à un utilisateur non autorisé de poster dans un sujet privé', async () => {
     await assert.rejects(
       async () => {

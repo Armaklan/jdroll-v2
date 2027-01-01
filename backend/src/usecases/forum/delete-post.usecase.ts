@@ -1,5 +1,6 @@
 import { IForumRepository, forumRepository } from '../../repositories/forum.repository.js';
 import { IUserRepository, userRepository } from '../../repositories/user.repository.js';
+import { canUserReadTopic } from '../../services/topic-access.service.js';
 import {
   PostNotFoundError,
   TopicNotFoundError,
@@ -35,6 +36,15 @@ export class DeletePostUseCase {
     const topic = await this.forumRepo.findTopicById(post.topicId);
     if (!topic) {
       throw new TopicNotFoundError(`Le sujet avec l'identifiant ${post.topicId} n'existe pas`);
+    }
+
+    if (
+      topic.campagneId &&
+      topic.campagneId > 0 &&
+      Number(topic.isPrivate || 0) === 1 &&
+      !(await canUserReadTopic(this.forumRepo, topic, dto.userId))
+    ) {
+      throw new ForbiddenError("Vous n'avez pas accès à ce sujet privé");
     }
 
     if (topic.campagneId && topic.campagneId > 0) {

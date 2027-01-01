@@ -9,6 +9,7 @@ import {
   forumRepository,
   IForumRepository,
 } from '../repositories/forum.repository.js';
+import { canUserReadTopic as canReadTopic } from './topic-access.service.js';
 
 interface ConnectedClient {
   socket: WebSocket;
@@ -33,12 +34,12 @@ export class TopicWebSocketService {
   register(): void {
     if (this.isRegistered) return;
     this.isRegistered = true;
-    this.eventBus.subscribe<PostCreatedEvent>('PostCreated', (event) =>
-      this.broadcastNewPost(event.topicId, event.postId, event.userId)
-    );
-    this.eventBus.subscribe<RollCreatedEvent>('RollCreated', (event) => {
+    this.eventBus.subscribe<PostCreatedEvent>('PostCreated', async (event) => {
+      await this.broadcastNewPost(event.topicId, event.postId, event.userId);
+    });
+    this.eventBus.subscribe<RollCreatedEvent>('RollCreated', async (event) => {
       if (event.topicId && event.postId) {
-        this.broadcastNewPost(event.topicId, event.postId, event.userId);
+        await this.broadcastNewPost(event.topicId, event.postId, event.userId);
       }
     });
   }
@@ -101,27 +102,34 @@ export class TopicWebSocketService {
     if (!topic) {
       return false;
     }
-    if (Number(topic.isPrivate || 0) !== 1) {
-      return true;
-    }
-    if (topic.campagneId && topic.campagneId > 0) {
-      const isMj = await this.forumRepo.userHasMjRights(topic.campagneId, user.id);
-      if (isMj) {
-        return true;
-      }
-    }
-    return this.forumRepo.isUserTopicCanRead(topic.id, user.id);
+    return canReadTopic(this.forumRepo, topic, user.id);
   }
 
-  private broadcastNewPost(topicId: number, postId: number, userId: number | null): void {
+  private async broadcastNewPost(topicId: number, postId: number, userId: number | null): Promise<void> {
+    const topic = await this.forumRepo.findTopicById(topicId);
+    if (!topic) {
+      return;
+    }
+
     const payload = JSON.stringify({
       type: 'topic_new_posts',
       topicId,
       postId,
       userId,
     });
+    const isPrivate = Number(topic.isPrivate || 0) === 1;
+
     for (const client of this.clients) {
-      if (client.subscribedTopics.has(topicId) && client.socket.readyState === WebSocket.OPEN) {
+      if (!client.subscribedTopics.has(topicId) || client.socket.readyState !== WebSocket.OPEN) {
+        continue;
+      }
+
+      if (isPrivate && !(await canReadTopic(this.forumRepo, topic, client.user.id))) {
+        client.subscribedTopics.delete(topicId);
+        continue;
+      }
+
+      if (client.socket.readyState === WebSocket.OPEN) {
         client.socket.send(payload);
       }
     }
