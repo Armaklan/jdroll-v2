@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { cardGamesApi } from '../api/card-games';
-import { useCardGame } from '../hooks/useCardGame';
 import { CardGameCardTile } from './CardGameCardTile';
-import { getOwnHand } from '../utils/card-game';
+import { CardGameDeckView, CardGameView } from '../types/card-game';
+import { getDeckTypeLabel, getOwnHand, isDiscardEnabled } from '../utils/card-game';
 import {
   AlertCircle,
   CheckCircle2,
@@ -16,46 +16,38 @@ import {
 interface CardGamePostActionsProps {
   campaignId: number;
   topicId: number;
-  /** Appelé après une action ayant créé un post : le parent recharge la page 1
-   *  et navigue vers le nouveau post (même convention que handleRollDice). */
+  deck: CardGameDeckView;
+  onGameChange: (game: CardGameView) => void;
   onPostCreated: (postId: number) => void;
 }
 
-/**
- * Actions « Jeu de cartes » dans un topic (même niveau que le bloc de dés) :
- * piocher / jouer une carte, avec création de post dans le topic.
- * Rend null si aucun jeu n'est configuré pour la campagne.
- * Le parent ne le monte que si le flag `card-games` est actif et canPost.
- */
+/** Actions du deck sélectionné dans un topic, rendus par le parent à onglets. */
 export const CardGamePostActions: React.FC<CardGamePostActionsProps> = ({
   campaignId,
   topicId,
+  deck: selectedDeck,
+  onGameChange,
   onPostCreated,
 }) => {
   const { user } = useAuth();
-  const { game, setGame, isLoading } = useCardGame(campaignId, true);
-
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [isActing, setIsActing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // Jeu non configuré (ou encore en chargement) : rien à afficher
-  if (isLoading || !game || !user) {
+  if (!user) {
     return null;
   }
 
-  const ownHand = getOwnHand(game, user.id);
-  // Main courante ACTIVE uniquement : une main désactivée (ou absente) n'affiche
-  // ni sélecteur ni message dédié — le backend masque déjà ces mains dans l'API.
-  const ownHandActive = Boolean(ownHand && ownHand.handEnabled && game.ownHandEnabled);
+  const ownHand = getOwnHand(selectedDeck, user.id);
+  const ownHandActive = Boolean(ownHand && ownHand.handEnabled && selectedDeck.ownHandEnabled);
   const ownCards = ownHandActive && ownHand ? ownHand.cards : [];
-  const selectedCard = ownCards.find((c) => c.id === selectedCardId) ?? null;
+  const selectedCard = ownCards.find((card) => card.id === selectedCardId) ?? null;
+  const discardEnabled = isDiscardEnabled(selectedDeck.settings);
 
   const handleResult = (res: Awaited<ReturnType<typeof cardGamesApi.draw>>, fallbackSuccess: string) => {
-    setGame(res.game);
+    onGameChange(res.game);
     if (res.post) {
-      // Le parent recharge la page 1 et navigue vers le nouveau post
       onPostCreated(res.post.id);
     } else {
       setSuccess(fallbackSuccess);
@@ -68,7 +60,7 @@ export const CardGamePostActions: React.FC<CardGamePostActionsProps> = ({
     setError(null);
     setSuccess(null);
     try {
-      const res = await cardGamesApi.draw(campaignId, { topicId });
+      const res = await cardGamesApi.draw(campaignId, { deckId: selectedDeck.id, topicId });
       handleResult(res, 'Carte piochée.');
     } catch (err: any) {
       setError(err?.message || 'Erreur lors de la pioche.');
@@ -82,23 +74,24 @@ export const CardGamePostActions: React.FC<CardGamePostActionsProps> = ({
     setError(null);
     setSuccess(null);
     try {
-      if (game.ownHandEnabled) {
+      if (selectedDeck.ownHandEnabled) {
         if (!ownHandActive) {
           setError('Aucune main active : piochez d’abord une carte.');
-          setIsActing(false);
           return;
         }
         if (!selectedCardId) {
           setError('Sélectionnez une carte de votre main à jouer.');
-          setIsActing(false);
           return;
         }
-        const res = await cardGamesApi.play(campaignId, { cardId: selectedCardId, topicId });
+        const res = await cardGamesApi.play(campaignId, {
+          deckId: selectedDeck.id,
+          cardId: selectedCardId,
+          topicId,
+        });
         setSelectedCardId(null);
         handleResult(res, 'Carte jouée.');
       } else {
-        // Main désactivée : tire et joue immédiatement
-        const res = await cardGamesApi.play(campaignId, { topicId });
+        const res = await cardGamesApi.play(campaignId, { deckId: selectedDeck.id, topicId });
         handleResult(res, 'Carte piochée et jouée.');
       }
     } catch (err: any) {
@@ -116,45 +109,35 @@ export const CardGamePostActions: React.FC<CardGamePostActionsProps> = ({
             <Spade className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="font-bold text-base text-slate-900">Jeu de cartes</h3>
+            <h3 className="font-bold text-base text-slate-900">Deck - {selectedDeck.name}</h3>
             <p className="text-xs text-slate-500">
-              Piochez ou jouez une carte : une action est publiée dans ce sujet
+              {getDeckTypeLabel(selectedDeck.deckType)} · Piochez ou jouez une carte dans ce sujet
             </p>
           </div>
         </div>
         <span className="text-[11px] text-slate-400 font-medium">
-          Pioche : {game.deckCount} • Défausse : {game.discardCount}
+          Pioche : {selectedDeck.deckCount}{discardEnabled ? ` • Défausse : ${selectedDeck.discardCount}` : ''}
         </span>
       </div>
 
-      {/* Sélecteur de carte : uniquement si la main courante est active.
-          Une main désactivée (ou absente) n'affiche rien. */}
-      {ownHandActive && ownHand && (
+      {ownCards.length > 0 && (
         <div className="space-y-2">
           <label className="block text-xs font-bold text-slate-700">
-            Votre main {ownCards.length > 0 ? `(${ownCards.length} carte${ownCards.length > 1 ? 's' : ''})` : ''}
+            Votre main ({ownCards.length} carte{ownCards.length > 1 ? 's' : ''})
           </label>
-          {ownCards.length > 0 ? (
-            <div data-testid="card-game-post-card-selector" className="flex flex-wrap gap-2">
-              {ownCards.map((card) => (
-                <CardGameCardTile
-                  key={card.id}
-                  card={card}
-                  selected={selectedCardId === card.id}
-                  onClick={() => setSelectedCardId(selectedCardId === card.id ? null : card.id)}
-                  testId={`card-game-post-card-${card.id}`}
-                />
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-slate-400 italic">
-              Votre main est vide : piochez d'abord une carte.
-            </p>
-          )}
+          <div data-testid="card-game-post-card-selector" className="flex flex-wrap gap-2">
+            {ownCards.map((card) => (
+              <CardGameCardTile
+                key={`${selectedDeck.id}-${card.id}`}
+                card={card}
+                selected={selectedCardId === card.id}
+                onClick={() => setSelectedCardId(selectedCardId === card.id ? null : card.id)}
+                testId={`card-game-post-card-${selectedDeck.id}-${card.id}`}
+              />
+            ))}
+          </div>
           {selectedCard && (
-            <p className="text-[11px] text-indigo-700 font-semibold">
-              Carte sélectionnée : {selectedCard.label}
-            </p>
+            <p className="text-[11px] text-indigo-700 font-semibold">Carte sélectionnée : {selectedCard.label}</p>
           )}
         </div>
       )}
@@ -177,9 +160,9 @@ export const CardGamePostActions: React.FC<CardGamePostActionsProps> = ({
           type="button"
           data-testid="card-game-post-draw"
           onClick={handleDraw}
-          disabled={isActing || game.deckCount === 0}
+          disabled={isActing || selectedDeck.deckCount === 0}
           className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white rounded-xl text-xs font-bold shadow-xs transition disabled:cursor-not-allowed cursor-pointer"
-          title={game.deckCount === 0 ? 'La pioche est vide : le MJ doit mélanger la défausse' : 'Piocher une carte (publie une action dans ce sujet)'}
+          title="Piocher une carte (publie une action dans ce sujet)"
         >
           {isActing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Hand className="w-3.5 h-3.5" />}
           <span>Piocher</span>
@@ -189,13 +172,9 @@ export const CardGamePostActions: React.FC<CardGamePostActionsProps> = ({
           type="button"
           data-testid="card-game-post-play"
           onClick={handlePlay}
-          disabled={isActing || (game.ownHandEnabled && ownCards.length === 0)}
+          disabled={isActing || (selectedDeck.ownHandEnabled && ownCards.length === 0)}
           className="inline-flex items-center gap-2 px-4 py-2 bg-white hover:bg-slate-50 disabled:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-          title={
-            game.ownHandEnabled
-              ? 'Jouer la carte sélectionnée de votre main (publie une action dans ce sujet)'
-              : 'Tirer et jouer immédiatement une carte (publie une action dans ce sujet)'
-          }
+          title={selectedDeck.ownHandEnabled ? 'Jouer la carte sélectionnée de votre main' : 'Tirer et jouer immédiatement une carte'}
         >
           <Play className="w-3.5 h-3.5 text-indigo-600" />
           <span>Jouer une carte</span>

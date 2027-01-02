@@ -34,15 +34,40 @@ export interface CardGameContextDeps {
   permissionService: CampaignPermissionService;
 }
 
+export function isDiscardEnabled(settings: CardGameSettings): boolean {
+  return settings.discardEnabled !== false;
+}
+
+export function canAccessCardGameDeck(
+  settings: CardGameSettings,
+  userId: number,
+  isMj: boolean
+): boolean {
+  if (settings.isPrivate !== true) return true;
+  return isMj || (settings.allowedUserIds ?? []).includes(userId);
+}
+
+/** Normalise les nouveaux réglages pour les anciens decks persistés. */
+export function normalizeCardGameSettings(settings: CardGameSettings): CardGameSettings {
+  return {
+    ...settings,
+    handEnabled: settings.handEnabled ?? (settings.playersHandEnabled || settings.mjHandEnabled),
+    isPrivate: settings.isPrivate === true,
+    allowedUserIds: [...(settings.allowedUserIds ?? [])],
+    discardEnabled: isDiscardEnabled(settings),
+  };
+}
+
 /**
- * Charge le contexte d'une action de jeu : campagne existante, appelant
- * membre de la campagne (droits MJ via CampaignPermissionService — propriétaire
- * + assistant si son flag est actif — ou participant validé) et jeu configuré.
+ * Charge le contexte d'une action : campagne, membre et deck demandé. Sans
+ * deckId, un seul deck accessible peut être implicite ; plusieurs decks
+ * accessibles rendent le deckId obligatoire.
  */
 export async function loadCardGameContext(
   deps: CardGameContextDeps,
   campaignId: number,
-  userId: number
+  userId: number,
+  deckId?: number
 ): Promise<CardGameActionContext> {
   const campaign = await deps.campaignRepo.findById(campaignId);
   if (!campaign) {
@@ -57,9 +82,31 @@ export async function loadCardGameContext(
     throw new ForbiddenError('Vous n\'êtes pas membre de cette campagne');
   }
 
-  const record = await deps.cardGameRepo.findByCampaignId(campaignId);
-  if (!record) {
+  const records = await deps.cardGameRepo.findAllByCampaignId(campaignId);
+  if (records.length === 0) {
     throw new CardGameNotFoundError();
+  }
+
+  let record: CardGameRecord | undefined;
+  if (deckId !== undefined) {
+    record = records.find((item) => item.id === deckId);
+    if (!record) {
+      throw new CardGameNotFoundError();
+    }
+    if (!canAccessCardGameDeck(record.settings, userId, isMj)) {
+      throw new ForbiddenError('Vous n\'avez pas accès à ce deck privé');
+    }
+  } else {
+    const accessibleRecords = records.filter((item) =>
+      canAccessCardGameDeck(item.settings, userId, isMj)
+    );
+    if (accessibleRecords.length === 0) {
+      throw new ForbiddenError('Vous n\'avez accès à aucun deck de cette campagne');
+    }
+    if (accessibleRecords.length > 1) {
+      throw new ValidationError('Le deckId est requis lorsque plusieurs decks sont accessibles');
+    }
+    record = accessibleRecords[0];
   }
 
   return { campaign, record, isMj };
@@ -67,7 +114,7 @@ export async function loadCardGameContext(
 
 /** La main est-elle activée pour ce rôle (MJ ou joueur) ? */
 export function isHandEnabledFor(settings: CardGameSettings, isMj: boolean): boolean {
-  return isMj ? settings.mjHandEnabled : settings.playersHandEnabled;
+  return settings.handEnabled ?? (isMj ? settings.mjHandEnabled : settings.playersHandEnabled);
 }
 
 export function findCardById(state: CardGameState, cardId: string): CardGameCard | null {

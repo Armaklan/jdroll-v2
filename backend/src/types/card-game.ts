@@ -21,6 +21,13 @@ export interface CardGameSettings {
   playersHandPublic: boolean;
   mjHandEnabled: boolean;
   mjHandPublic: boolean;
+  /** Réglage global introduit avec les decks multiples. undefined = ancien mode MJ/joueurs séparé. */
+  handEnabled?: boolean;
+  /** Un deck privé est invisible et inaccessible hors MJ et joueurs autorisés. */
+  isPrivate?: boolean;
+  allowedUserIds?: number[];
+  /** undefined = true pour les decks persistés avant ce réglage. */
+  discardEnabled?: boolean;
 }
 
 export interface CardGameHand {
@@ -43,8 +50,9 @@ export interface CardGamePlay {
   postId: number | null;
 }
 
-export interface CardGameView {
+export interface CardGameDeckView {
   id: number;
+  name: string;
   campaignId: number;
   deckType: CardDeckType;
   settings: CardGameSettings;
@@ -54,7 +62,17 @@ export interface CardGameView {
   hands: CardGameHand[];
   recentPlays: CardGamePlay[];
   canManage: boolean;
+  /** Permission de manipulation calculée pour l'appelant. */
+  canAct?: boolean;
   ownHandEnabled: boolean;
+}
+
+/**
+ * Vue additive : les champs racine décrivent le premier deck visible pour
+ * préserver les anciens clients ; `decks` contient tous les decks visibles.
+ */
+export interface CardGameView extends CardGameDeckView {
+  decks?: CardGameDeckView[];
 }
 
 export interface CardGameActionResult {
@@ -101,6 +119,7 @@ export interface CardGameState {
  */
 export interface CardGameRecord {
   id: number;
+  name: string;
   campaignId: number;
   deckType: CardDeckType;
   settings: CardGameSettings;

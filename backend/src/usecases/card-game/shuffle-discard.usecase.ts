@@ -7,14 +7,15 @@ import {
   CampaignPermissionService,
   campaignPermissionService,
 } from '../../services/campaign-permission.service.js';
-import { ForbiddenError } from '../../errors/domain.errors.js';
-import { copyCardGameState, loadCardGameContext } from './card-game-context.js';
+import { ForbiddenError, ValidationError } from '../../errors/domain.errors.js';
+import { copyCardGameState, isDiscardEnabled, loadCardGameContext } from './card-game-context.js';
 import { shuffleCardIds } from './decks.js';
 import type { CardGameActionOutput } from './draw-card.usecase.js';
 
 export interface ShuffleDiscardDTO {
   campaignId: number;
   userId: number;
+  deckId?: number;
 }
 
 /**
@@ -38,11 +39,15 @@ export class ShuffleDiscardUseCase {
         permissionService: this.permissionService,
       },
       dto.campaignId,
-      dto.userId
+      dto.userId,
+      dto.deckId
     );
 
     if (!isMj) {
       throw new ForbiddenError('Seul le MJ peut mélanger la défausse');
+    }
+    if (!isDiscardEnabled(record.settings)) {
+      throw new ValidationError('Ce deck n\'a pas de défausse');
     }
 
     const state = copyCardGameState(record.state);

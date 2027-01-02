@@ -19,6 +19,7 @@ import {
   isHandEnabledFor,
   loadCardGameContext,
 } from './card-game-context.js';
+import { discardOrRecycleCard } from './decks.js';
 import {
   assertCardGameTopicAccess,
   createCardGamePost,
@@ -29,6 +30,7 @@ import {
 export interface DrawCardDTO {
   campaignId: number;
   userId: number;
+  deckId?: number;
   topicId?: number;
 }
 
@@ -57,7 +59,8 @@ export class DrawCardUseCase {
     private readonly forumRepo: IForumRepository = forumRepository,
     private readonly userRepo: IUserRepository = userRepository,
     private readonly eventBus: IEventBus = domainEventBus,
-    private readonly now: () => string = () => new Date().toISOString()
+    private readonly now: () => string = () => new Date().toISOString(),
+    private readonly rng: () => number = Math.random
   ) {}
 
   async execute(dto: DrawCardDTO): Promise<CardGameActionOutput> {
@@ -68,7 +71,8 @@ export class DrawCardUseCase {
         permissionService: this.permissionService,
       },
       dto.campaignId,
-      dto.userId
+      dto.userId,
+      dto.deckId
     );
 
     const topic =
@@ -95,7 +99,7 @@ export class DrawCardUseCase {
       // Historique du rôle de la main, renseigné au tirage selon le rôle actuel.
       state.handRoles = { ...(state.handRoles ?? {}), [key]: isMj ? 'mj' : 'player' };
     } else {
-      state.discardPile = [...state.discardPile, card.id];
+      discardOrRecycleCard(state, record.settings, card.id, this.rng);
       state.plays = [
         ...state.plays,
         {
@@ -123,8 +127,8 @@ export class DrawCardUseCase {
         campaignId: dto.campaignId,
         userId: dto.userId,
         content: handEnabled
-          ? generateDrawPostContent(username)
-          : generatePlayPostContent(username, card),
+          ? generateDrawPostContent(username, record.name)
+          : generatePlayPostContent(username, card, undefined, record.name),
       });
 
       if (playIndex !== null) {

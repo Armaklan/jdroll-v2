@@ -28,6 +28,7 @@ function makeRow(overrides: Partial<RawCardGameRow> = {}): RawCardGameRow {
     id: 4,
     campagne_id: 12,
     deck_type: 'custom',
+    name: 'Réserve A',
     players_hand_enabled: 1,
     players_hand_public: 0,
     mj_hand_enabled: 1,
@@ -46,6 +47,7 @@ describe('MysqlCardGameRepository mapping', () => {
       id: 4,
       campaignId: 12,
       deckType: 'custom',
+      name: 'Réserve A',
       settings: {
         playersHandEnabled: true,
         playersHandPublic: false,
@@ -122,5 +124,10 @@ describe('MysqlCardGameRepository mapping', () => {
 
     assert.equal(record.state.cards[0].imageUrl, null, 'deck custom : aucune hydratation');
     assert.equal(record.state.cards[1].imageUrl, 'https://example.com/b.png');
+  });
+
+  it('fournit un nom de repli stable pour les anciens decks sans nom', () => {
+    assert.equal(mapCardGameRow(makeRow({ name: '' })).name, 'Sans nom 4');
+    assert.equal(mapCardGameRow(makeRow({ name: undefined })).name, 'Sans nom 4');
   });
 });

@@ -47,6 +47,7 @@ function makeHand(overrides: Partial<CardGameHand> = {}): CardGameHand {
 function makeView(overrides: Partial<CardGameView> = {}): CardGameView {
   return {
     id: 1,
+    name: 'Réserve test',
     campaignId: 7,
     deckType: '32',
     settings: { ...baseSettings },

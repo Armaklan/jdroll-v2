@@ -24,7 +24,7 @@ INSERT INTO `version` (`id`, `install_date`) VALUES
 (1, NOW()), (2, NOW()), (3, NOW()), (4, NOW()), (5, NOW()), (6, NOW()),
 (7, NOW()), (8, NOW()), (9, NOW()), (10, NOW()), (11, NOW()), (12, NOW()),
 (13, NOW()), (14, NOW()), (15, NOW()), (16, NOW()), (17, NOW()), (18, NOW()), (19, NOW()),
-(20, NOW()), (21, NOW());
+(20, NOW()), (21, NOW()), (22, NOW()), (23, NOW());
 
 -- Campagnes de test
 INSERT INTO `campagne` (

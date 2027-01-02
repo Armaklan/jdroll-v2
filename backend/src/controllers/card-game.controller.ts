@@ -40,7 +40,8 @@ const customCardSchema = z.object({
     .refine(isValidCardImageUrl, "L'image doit être une URL HTTP(S) valide ou un chemin local sûr (/files/..., /api/card-images/...)"),
 });
 
-const configureBodySchema = z.object({
+const legacyConfigureBodySchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
   deckType: z.enum(['32', '54', 'tarot', 'custom']).nullable(),
   customCards: z.array(customCardSchema).max(200).optional(),
   playersHandEnabled: z.boolean(),
@@ -49,14 +50,34 @@ const configureBodySchema = z.object({
   mjHandPublic: z.boolean(),
 });
 
+const configureDeckSchema = z.object({
+  id: z.number().int().positive().optional(),
+  name: z.string().trim().min(1).max(80).optional(),
+  deckType: z.enum(['32', '54', 'tarot', 'custom']),
+  customCards: z.array(customCardSchema).max(200).optional(),
+  handEnabled: z.boolean(),
+  playersHandPublic: z.boolean().optional(),
+  mjHandPublic: z.boolean().optional(),
+  isPrivate: z.boolean().optional(),
+  allowedUserIds: z.array(z.number().int().positive()).optional(),
+  discardEnabled: z.boolean().optional(),
+});
+
+const configureBodySchema = z.union([
+  z.object({ decks: z.array(configureDeckSchema) }),
+  legacyConfigureBodySchema,
+]);
+
 const drawBodySchema = z
   .object({
+    deckId: z.number().int().positive().optional(),
     topicId: z.number().int().positive().optional(),
   })
   .optional();
 
 const playBodySchema = z
   .object({
+    deckId: z.number().int().positive().optional(),
     cardId: z.string().min(1).optional(),
     targetUserId: z.number().int().positive().optional(),
     topicId: z.number().int().positive().optional(),
@@ -64,11 +85,14 @@ const playBodySchema = z
   .optional();
 
 const discardBodySchema = z.object({
+  deckId: z.number().int().positive().optional(),
   cardId: z.string().min(1),
   targetUserId: z.number().int().positive().optional(),
 });
 
-const shuffleBodySchema = z.object({}).passthrough().optional();
+const shuffleBodySchema = z.object({
+  deckId: z.number().int().positive().optional(),
+}).passthrough().optional();
 
 export class CardGameController {
   constructor(
@@ -153,17 +177,27 @@ export class CardGameController {
     }
 
     try {
-      await this.configureUseCase.execute({
-        campaignId,
-        userId: request.user.id,
-        userProfil: request.user.profil,
-        deckType: bodyResult.data.deckType,
-        customCards: bodyResult.data.customCards,
-        playersHandEnabled: bodyResult.data.playersHandEnabled,
-        playersHandPublic: bodyResult.data.playersHandPublic,
-        mjHandEnabled: bodyResult.data.mjHandEnabled,
-        mjHandPublic: bodyResult.data.mjHandPublic,
-      });
+      if ('decks' in bodyResult.data) {
+        await this.configureUseCase.execute({
+          campaignId,
+          userId: request.user.id,
+          userProfil: request.user.profil,
+          decks: bodyResult.data.decks,
+        });
+      } else {
+        await this.configureUseCase.execute({
+          campaignId,
+          userId: request.user.id,
+          userProfil: request.user.profil,
+          ...(bodyResult.data.name !== undefined ? { name: bodyResult.data.name } : {}),
+          deckType: bodyResult.data.deckType,
+          customCards: bodyResult.data.customCards,
+          playersHandEnabled: bodyResult.data.playersHandEnabled,
+          playersHandPublic: bodyResult.data.playersHandPublic,
+          mjHandEnabled: bodyResult.data.mjHandEnabled,
+          mjHandPublic: bodyResult.data.mjHandPublic,
+        });
+      }
       const game = await this.queries.getCardGameView(campaignId, request.user.id, request.user.profil);
       return reply.status(200).send({ game });
     } catch (error) {
@@ -188,6 +222,7 @@ export class CardGameController {
       const result = await this.drawUseCase.execute({
         campaignId,
         userId: request.user.id,
+        ...(bodyResult.data?.deckId !== undefined ? { deckId: bodyResult.data.deckId } : {}),
         topicId: bodyResult.data?.topicId,
       });
       const game = await this.queries.getCardGameView(campaignId, request.user.id, request.user.profil);
@@ -214,6 +249,7 @@ export class CardGameController {
       const result = await this.playUseCase.execute({
         campaignId,
         userId: request.user.id,
+        ...(bodyResult.data?.deckId !== undefined ? { deckId: bodyResult.data.deckId } : {}),
         cardId: bodyResult.data?.cardId,
         targetUserId: bodyResult.data?.targetUserId,
         topicId: bodyResult.data?.topicId,
@@ -242,6 +278,7 @@ export class CardGameController {
       const result = await this.discardUseCase.execute({
         campaignId,
         userId: request.user.id,
+        ...(bodyResult.data.deckId !== undefined ? { deckId: bodyResult.data.deckId } : {}),
         cardId: bodyResult.data.cardId,
         targetUserId: bodyResult.data.targetUserId,
       });
@@ -269,6 +306,7 @@ export class CardGameController {
       const result = await this.shuffleUseCase.execute({
         campaignId,
         userId: request.user.id,
+        ...(bodyResult.data?.deckId !== undefined ? { deckId: bodyResult.data.deckId } : {}),
       });
       const game = await this.queries.getCardGameView(campaignId, request.user.id, request.user.profil);
       return reply.status(200).send({ game, card: result.card, post: result.post });

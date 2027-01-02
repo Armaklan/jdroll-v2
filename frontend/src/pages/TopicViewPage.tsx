@@ -13,7 +13,8 @@ import { PostEditor } from '../components/PostEditor';
 import { editorModeToNumber, editorNumberToMode } from '../utils/editor-mode';
 import { DiceTowerModal } from '../components/DiceTowerModal';
 import { CardGamePostActions } from '../components/CardGamePostActions';
-import { CARD_GAME_FEATURE_FLAG } from '../utils/card-game';
+import { useCardGame } from '../hooks/useCardGame';
+import { CARD_GAME_FEATURE_FLAG, getCardGameDecks, getDeckTabLabel } from '../utils/card-game';
 import { CampaignHeader } from '../components/CampaignHeader';
 import { CampaignFooter } from '../components/CampaignFooter';
 import { GlobalFloatingSearch } from '../components/GlobalFloatingSearch';
@@ -125,6 +126,7 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
   const [diceSuccess, setDiceSuccess] = useState<string | null>(null);
   const [showDiceHelp, setShowDiceHelp] = useState<boolean>(false);
   const [isDiceTowerOpen, setIsDiceTowerOpen] = useState<boolean>(false);
+  const [activeTopicGameTab, setActiveTopicGameTab] = useState<string>('dice');
 
   // État d'édition d'un message
   const [editingPostId, setEditingPostId] = useState<number | null>(null);
@@ -159,6 +161,34 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
   const isUserCampaignMj =
     topicDetail?.userRole === 'mj' ||
     Boolean(topicDetail?.campaign && topicDetail.campaign.mjId === user?.id);
+
+  const cardGameCampaignId = topicDetail?.campagneId ?? 0;
+  const shouldLoadCardGame = Boolean(
+    isCardGamesEnabled && !isFeaturesLoading && topicDetail?.canPost && cardGameCampaignId > 0
+  );
+  const { game: cardGame, setGame: setCardGame, isLoading: isCardGameLoading } = useCardGame(
+    cardGameCampaignId,
+    shouldLoadCardGame
+  );
+  const cardDecks = getCardGameDecks(cardGame).filter((deck) => deck.canAct !== false);
+  const activeCardDeck = cardDecks.find((deck) => activeTopicGameTab === `deck-${deck.id}`) ?? null;
+  const showTopicGameTabs = Boolean(
+    isCardGamesEnabled && !isFeaturesLoading && !isCardGameLoading && cardDecks.length > 0
+  );
+
+  useEffect(() => {
+    setActiveTopicGameTab('dice');
+  }, [effectiveTopicId]);
+
+  useEffect(() => {
+    if (activeTopicGameTab === 'dice' || !cardGame) return;
+    const stillAccessible = getCardGameDecks(cardGame).some((deck) =>
+      deck.canAct !== false && activeTopicGameTab === `deck-${deck.id}`
+    );
+    if (!stillAccessible) {
+      setActiveTopicGameTab('dice');
+    }
+  }, [cardGame, activeTopicGameTab]);
 
   const getDefaultPersoId = (detail: TopicDetail | null, isMj: boolean): number | null => {
     if (!detail) return null;
@@ -1752,8 +1782,63 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
           </div>
         ) : (
           <>
-            {/* Section Lancer un jet de dé */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+            {showTopicGameTabs && (
+              <div
+                data-testid="topic-game-tabs"
+                role="tablist"
+                aria-label="Dés et decks de la campagne"
+                className="flex gap-2 overflow-x-auto pb-2 border-b border-slate-200"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  id="topic-dice-tab"
+                  data-testid="topic-dice-tab"
+                  aria-selected={activeTopicGameTab === 'dice'}
+                  aria-controls="topic-dice-panel"
+                  onClick={() => setActiveTopicGameTab('dice')}
+                  className={`shrink-0 px-4 py-2 rounded-t-xl border text-xs font-bold transition cursor-pointer ${
+                    activeTopicGameTab === 'dice'
+                      ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'
+                  }`}
+                >
+                  Lanceur de dé
+                </button>
+                {cardDecks.map((deck, index) => {
+                  const isActive = activeTopicGameTab === `deck-${deck.id}`;
+                  return (
+                    <button
+                      key={deck.id}
+                      type="button"
+                      role="tab"
+                      id={`topic-deck-tab-${deck.id}`}
+                      data-testid={`topic-deck-tab-${deck.id}`}
+                      aria-selected={isActive}
+                      aria-controls={`topic-deck-panel-${deck.id}`}
+                      onClick={() => setActiveTopicGameTab(`deck-${deck.id}`)}
+                      className={`shrink-0 px-4 py-2 rounded-t-xl border text-xs font-bold transition cursor-pointer ${
+                        isActive
+                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'
+                      }`}
+                    >
+                      {getDeckTabLabel(deck, index)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Section Lancer un jet de dé : premier onglet du topic. */}
+            {(!showTopicGameTabs || activeTopicGameTab === 'dice' || !activeCardDeck) && (
+            <div
+              id="topic-dice-panel"
+              data-testid="topic-dice-panel"
+              role={showTopicGameTabs ? 'tabpanel' : undefined}
+              aria-labelledby={showTopicGameTabs ? 'topic-dice-tab' : undefined}
+              className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4"
+            >
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
@@ -1918,17 +2003,25 @@ export const TopicViewPage: React.FC<TopicViewPageProps> = ({
               </form>
             </div>
 
-            {/* Actions Jeu de cartes : même niveau que le bloc de dés, si flag actif,
-                jeu configuré (le composant se masque sinon) et canPost (cette branche) */}
-            {isCardGamesEnabled &&
-              !isFeaturesLoading &&
-              (topicDetail.campagneId ?? 0) > 0 && (
+            )}
+
+            {showTopicGameTabs && activeCardDeck && activeTopicGameTab !== 'dice' && (
+              <div
+                id={`topic-deck-panel-${activeCardDeck.id}`}
+                data-testid={`topic-deck-panel-${activeCardDeck.id}`}
+                role="tabpanel"
+                aria-labelledby={`topic-deck-tab-${activeCardDeck.id}`}
+              >
                 <CardGamePostActions
+                  key={activeCardDeck.id}
                   campaignId={topicDetail.campagneId as number}
                   topicId={effectiveTopicId}
+                  deck={activeCardDeck}
+                  onGameChange={setCardGame}
                   onPostCreated={handleCardGamePostCreated}
                 />
-              )}
+              </div>
+            )}
 
             {/* Formulaire de publication WYSIWYG */}
             <form

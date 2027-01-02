@@ -12,28 +12,35 @@ import {
   CampaignNotFoundError,
   ForbiddenError,
 } from '../errors/domain.errors.js';
-import { getPersistedHandRole } from '../usecases/card-game/card-game-context.js';
+import {
+  canAccessCardGameDeck,
+  getPersistedHandRole,
+  isHandEnabledFor,
+  normalizeCardGameSettings,
+} from '../usecases/card-game/card-game-context.js';
 import type {
   CardGameCard,
+  CardGameDeckView,
   CardGameHand,
   CardGamePlay,
+  CardGameRecord,
   CardGameView,
 } from '../types/card-game.js';
 
 const RECENT_PLAYS_LIMIT = 20;
 const ADMIN_PROFIL = 2;
 
+interface ViewerContext {
+  userId: number;
+  isMj: boolean;
+  isParticipant: boolean;
+}
+
 /**
- * Lectures du Jeu de cartes : construction de la vue filtrée selon le rôle
- * de l'appelant. Ne jamais fuiter les cartes d'une main privée.
- *
- * Visibilité des mains : une main n'est exposée que si elle est ACTIVE,
- * pour tout le monde (propriétaire, autres membres, vue MJ) ; les mains
- * désactivées et les rôles inconnus (fail closed) sont ignorés. Ensuite, un
- * non-MJ ne voit que sa propre main et les mains d'autrui publiques. Le rôle
- * persisté (handRoles, renseigné au tirage) gouverne visibilité, isMj et
- * handEnabled — jamais les droits actuels recalculés. `canManage` reflète
- * uniquement les vrais droits MJ (isMj).
+ * Lectures du Jeu de cartes. Chaque deck est filtré indépendamment : un deck
+ * privé ne fuite ni compteurs, ni cartes custom, ni mains, ni historique. Les
+ * mains vides ne sont jamais exposées. Les champs racine restent ceux du
+ * premier deck visible pour compatibilité avec l'ancien contrat mono-deck.
  */
 export class CardGameQueries {
   constructor(
@@ -63,38 +70,61 @@ export class CardGameQueries {
       throw new ForbiddenError('Vous n\'êtes pas membre de cette campagne');
     }
 
-    const record = await this.cardGameRepo.findByCampaignId(campaignId);
-    if (!record) {
+    const records = await this.cardGameRepo.findAllByCampaignId(campaignId);
+    if (records.length === 0) {
       return null;
     }
 
-    const { settings, state } = record;
+    const viewer: ViewerContext = { userId, isMj, isParticipant };
+    const visibleRecords = records.filter((record) =>
+      // Le profil administrateur ne contourne jamais l'ACL d'un deck privé.
+      canAccessCardGameDeck(record.settings, userId, isMj)
+    );
+    if (visibleRecords.length === 0) {
+      return null;
+    }
+
+    const decks: CardGameDeckView[] = [];
+    for (const record of visibleRecords) {
+      decks.push(await this.buildDeckView(record, viewer));
+    }
+
+    return { ...decks[0], decks };
+  }
+
+  private async buildDeckView(
+    record: CardGameRecord,
+    viewer: ViewerContext
+  ): Promise<CardGameDeckView> {
+    const { userId, isMj, isParticipant } = viewer;
+    const { state } = record;
+    const settings = normalizeCardGameSettings(record.settings);
     const cardsById = new Map<string, CardGameCard>(state.cards.map((card) => [card.id, card]));
+    const canAct =
+      (isMj || isParticipant) && canAccessCardGameDeck(record.settings, userId, isMj);
 
     const hands: CardGameHand[] = [];
     for (const [userIdKey, cardIds] of Object.entries(state.hands)) {
+      // Une entrée vide est un artefact de persistance : elle ne doit jamais
+      // produire un panneau « main vide » chez le propriétaire, le MJ ou autrui.
+      if (!Array.isArray(cardIds) || cardIds.length === 0) {
+        continue;
+      }
+
       const handUserId = Number(userIdKey);
       const isOwn = handUserId === userId;
-
-      // La visibilité et l'état activé d'une main suivent son rôle PERSISTÉ
-      // (renseigné au tirage), jamais les droits actuels recalculés : une
-      // ancienne main MJ privée ne devient jamais publique après rétrogradation.
-      // Rôle inconnu (état hérité) : fail closed envers les autres joueurs.
       const role = getPersistedHandRole(state, handUserId);
       const handIsMj = role === 'mj';
-      const handEnabled =
-        role === null ? false : role === 'mj' ? settings.mjHandEnabled : settings.playersHandEnabled;
+      const handEnabled = role === null ? false : isHandEnabledFor(record.settings, handIsMj);
       const isPublic =
-        role === null ? false : role === 'mj' ? settings.mjHandPublic : settings.playersHandPublic;
+        role === null ? false : handIsMj
+          ? record.settings.mjHandPublic
+          : record.settings.playersHandPublic;
 
-      // Règle explicite : une main n'est visible que si elle est ACTIVE, pour
-      // TOUT le monde (propriétaire, autres membres, vue MJ). Rôle inconnu →
-      // handEnabled=false → fail closed, donc invisible partout.
-      if (!handEnabled) {
+      if (!handEnabled || (!isMj && !isParticipant)) {
         continue;
       }
       if (!isMj && !isOwn && !isPublic) {
-        // Un non-MJ ne reçoit que sa propre main et les mains d'autrui publiques.
         continue;
       }
 
@@ -113,7 +143,11 @@ export class CardGameQueries {
     }
 
     const sortedPlays = [...state.plays].sort((a, b) => b.id - a.id);
-    const visiblePlays = isMj ? sortedPlays : sortedPlays.filter((play) => play.userId === userId);
+    const visiblePlays = isMj
+      ? sortedPlays
+      : isParticipant
+        ? sortedPlays.filter((play) => play.userId === userId)
+        : [];
     const recentPlays: CardGamePlay[] = visiblePlays
       .slice(0, RECENT_PLAYS_LIMIT)
       .map((play) => {
@@ -135,6 +169,7 @@ export class CardGameQueries {
 
     return {
       id: record.id,
+      name: record.name,
       campaignId: record.campaignId,
       deckType: record.deckType,
       settings,
@@ -144,7 +179,8 @@ export class CardGameQueries {
       hands,
       recentPlays,
       canManage: isMj,
-      ownHandEnabled: isMj ? settings.mjHandEnabled : settings.playersHandEnabled,
+      canAct,
+      ownHandEnabled: isHandEnabledFor(record.settings, isMj),
     };
   }
 }

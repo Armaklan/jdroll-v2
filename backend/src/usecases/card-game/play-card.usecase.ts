@@ -26,10 +26,12 @@ import {
   generatePlayPostContent,
 } from './card-game-post.js';
 import type { CardGameActionOutput } from './draw-card.usecase.js';
+import { discardOrRecycleCard } from './decks.js';
 
 export interface PlayCardDTO {
   campaignId: number;
   userId: number;
+  deckId?: number;
   cardId?: string;
   targetUserId?: number;
   topicId?: number;
@@ -56,7 +58,8 @@ export class PlayCardUseCase {
     private readonly forumRepo: IForumRepository = forumRepository,
     private readonly userRepo: IUserRepository = userRepository,
     private readonly eventBus: IEventBus = domainEventBus,
-    private readonly now: () => string = () => new Date().toISOString()
+    private readonly now: () => string = () => new Date().toISOString(),
+    private readonly rng: () => number = Math.random
   ) {}
 
   async execute(dto: PlayCardDTO): Promise<CardGameActionOutput> {
@@ -67,7 +70,8 @@ export class PlayCardUseCase {
         permissionService: this.permissionService,
       },
       dto.campaignId,
-      dto.userId
+      dto.userId,
+      dto.deckId
     );
 
     const topic =
@@ -119,7 +123,7 @@ export class PlayCardUseCase {
       card = drawTopCard(state);
     }
 
-    state.discardPile = [...state.discardPile, card.id];
+    discardOrRecycleCard(state, record.settings, card.id, this.rng);
 
     const actorUser = await this.userRepo.findById(dto.userId);
     const actorUsername = actorUser?.username ?? 'Inconnu';
@@ -157,7 +161,8 @@ export class PlayCardUseCase {
         content: generatePlayPostContent(
           actorUsername,
           card,
-          sourceUserId !== dto.userId ? ownerUsername : undefined
+          sourceUserId !== dto.userId ? ownerUsername : undefined,
+          record.name
         ),
       });
 

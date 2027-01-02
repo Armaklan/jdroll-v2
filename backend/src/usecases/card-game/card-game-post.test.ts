@@ -33,6 +33,13 @@ describe('generateDrawPostContent', () => {
     assert.doesNotMatch(content, /<img/);
   });
 
+  it('affiche et échappe le nom du deck sans révéler la carte piochée', () => {
+    const content = generateDrawPostContent('alice', 'Réserve <MJ>');
+    assert.match(content, /Deck - Réserve &lt;MJ&gt;/);
+    assert.doesNotMatch(content, /Réserve <MJ>/);
+    assert.doesNotMatch(content, /As de Cœur/);
+  });
+
   it('échappe le username dans le HTML', () => {
     const content = generateDrawPostContent('<script>alert(1)</script>');
     assert.doesNotMatch(content, /<script>/);
@@ -67,6 +74,12 @@ describe('generatePlayPostContent', () => {
     const content = generatePlayPostContent('mj', card, 'bob');
     assert.match(content, /de la main de/);
     assert.match(content, /bob/);
+  });
+
+  it('affiche le nom du deck dans le post de carte jouée', () => {
+    const content = generatePlayPostContent('alice', card, undefined, 'Réserve MJ');
+    assert.match(content, /Deck - Réserve MJ/);
+    assert.match(content, /As de Cœur/);
   });
 
   it('échappe le username et le propriétaire', () => {

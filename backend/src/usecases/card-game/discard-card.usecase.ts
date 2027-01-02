@@ -14,10 +14,12 @@ import {
   loadCardGameContext,
 } from './card-game-context.js';
 import type { CardGameActionOutput } from './draw-card.usecase.js';
+import { discardOrRecycleCard } from './decks.js';
 
 export interface DiscardCardDTO {
   campaignId: number;
   userId: number;
+  deckId?: number;
   cardId: string;
   targetUserId?: number;
 }
@@ -31,7 +33,8 @@ export class DiscardCardUseCase {
   constructor(
     private readonly cardGameRepo: ICardGameRepository = cardGameRepository,
     private readonly campaignRepo: ICampaignRepository = campaignRepository,
-    private readonly permissionService: CampaignPermissionService = campaignPermissionService
+    private readonly permissionService: CampaignPermissionService = campaignPermissionService,
+    private readonly rng: () => number = Math.random
   ) {}
 
   async execute(dto: DiscardCardDTO): Promise<CardGameActionOutput> {
@@ -42,7 +45,8 @@ export class DiscardCardUseCase {
         permissionService: this.permissionService,
       },
       dto.campaignId,
-      dto.userId
+      dto.userId,
+      dto.deckId
     );
 
     let sourceUserId = dto.userId;
@@ -55,7 +59,7 @@ export class DiscardCardUseCase {
 
     const state = copyCardGameState(record.state);
     const card = assertCardActionOnHand(state, record.settings, sourceUserId, dto.cardId);
-    state.discardPile = [...state.discardPile, card.id];
+    discardOrRecycleCard(state, record.settings, card.id, this.rng);
 
     await this.cardGameRepo.update(record.id, { state }, record.version);
 

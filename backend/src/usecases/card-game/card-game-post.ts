@@ -63,13 +63,17 @@ export async function assertCardGameTopicAccess(
  * Contenu HTML d'un post de pioche en main : annonce l'action sans révéler
  * l'identité de la carte piochée.
  */
-export function generateDrawPostContent(username: string): string {
+export function generateDrawPostContent(username: string, deckName?: string): string {
   const safeUsername = escapeHtml(username);
+  const safeDeckName = deckName?.trim() ? escapeHtml(`Deck - ${deckName.trim()}`) : '';
+  const deckHtml = safeDeckName
+    ? ` <span class="text-xs font-normal text-slate-500">— ${safeDeckName}</span>`
+    : '';
   return `
 <div class="card-game-post card-game-draw p-2 my-2 text-slate-800">
   <div class="flex flex-wrap items-center gap-2 font-bold text-sm text-indigo-700">
     <span class="text-base">🃏</span>
-    <span><span class="font-semibold text-slate-900">${safeUsername}</span> a pioché une carte.</span>
+    <span><span class="font-semibold text-slate-900">${safeUsername}</span> a pioché une carte${deckHtml}.</span>
   </div>
 </div>`.trim();
 }
@@ -82,11 +86,16 @@ export function generateDrawPostContent(username: string): string {
 export function generatePlayPostContent(
   username: string,
   card: CardGameCard,
-  targetUsername?: string
+  targetUsername?: string,
+  deckName?: string
 ): string {
   const safeUsername = escapeHtml(username);
   const safeLabel = escapeHtml(card.label);
   const safeTarget = targetUsername ? escapeHtml(targetUsername) : '';
+  const safeDeckName = deckName?.trim() ? escapeHtml(`Deck - ${deckName.trim()}`) : '';
+  const deckHtml = safeDeckName
+    ? ` <span class="text-xs font-normal text-slate-500">— ${safeDeckName}</span>`
+    : '';
   const imageHtml = card.imageUrl
     ? `
   <div class="mt-2">
@@ -101,7 +110,7 @@ export function generatePlayPostContent(
 <div class="card-game-post card-game-play p-2 my-2 text-slate-800">
   <div class="flex flex-wrap items-center gap-2 font-bold text-sm text-indigo-700">
     <span class="text-base">🃏</span>
-    <span><span class="font-semibold text-slate-900">${safeUsername}</span> a joué la carte <span class="font-semibold text-slate-900">${safeLabel}</span></span>${targetHtml}
+    <span><span class="font-semibold text-slate-900">${safeUsername}</span> a joué la carte <span class="font-semibold text-slate-900">${safeLabel}</span></span>${deckHtml}${targetHtml}
   </div>${imageHtml}
 </div>`.trim();
 }

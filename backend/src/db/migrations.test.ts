@@ -213,21 +213,52 @@ describe('dossier des migrations du projet', () => {
     assert.match(seedSql, /\(21, NOW\(\)\)/);
   });
 
-  it('aligne le schéma fresh data/create.sql et le seed data/seed.sql avec la migration 20', () => {
+  it('définit la migration 22 (card_game_multiple_decks) sans perdre les reglages legacy', () => {
+    const migration = loadMigrations().find((m: Migration) => m.id === 22);
+
+    assert.ok(migration, 'la migration 22 doit exister');
+    assert.equal(migration!.name, 'card_game_multiple_decks');
+    const statements = migration!.statements.join('\n');
+    assert.match(statements, /DROP INDEX `UNIQ_CARD_GAME_CAMPAIGN`/);
+    assert.match(statements, /ADD (UNIQUE )?INDEX `IDX_CARD_GAME_CAMPAIGN`/);
+    assert.match(statements, /`hand_enabled` tinyint\(1\) NULL DEFAULT NULL/);
+    assert.match(statements, /`is_private` tinyint\(1\) NOT NULL DEFAULT '0'/);
+    assert.match(statements, /`allowed_user_ids` longtext NULL/);
+    assert.match(statements, /`discard_enabled` tinyint\(1\) NOT NULL DEFAULT '1'/);
+  });
+
+  it('aligne le schéma fresh data/create.sql et le seed data/seed.sql avec la migration 22', () => {
     const rootDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
     const createSql = fs.readFileSync(path.join(rootDir, 'data', 'create.sql'), 'utf-8');
     const seedSql = fs.readFileSync(path.join(rootDir, 'data', 'seed.sql'), 'utf-8');
 
-    // Schéma fresh : la table card_game existe avec les mêmes colonnes et la même unicité
     assert.match(createSql, /CREATE TABLE `card_game`/);
-    assert.match(createSql, /`deck_type` enum\('32','54','tarot','custom'\) NOT NULL/);
+    assert.match(createSql, /`hand_enabled` tinyint\(1\) NULL DEFAULT NULL/);
+    assert.match(createSql, /`is_private` tinyint\(1\) NOT NULL DEFAULT '0'/);
+    assert.match(createSql, /`allowed_user_ids` longtext NULL/);
+    assert.match(createSql, /`discard_enabled` tinyint\(1\) NOT NULL DEFAULT '1'/);
     assert.match(createSql, /`state` longtext NOT NULL/);
-    assert.match(createSql, /`version` int\(10\) UNSIGNED NOT NULL DEFAULT '1'/);
-    assert.match(createSql, /UNIQ_CARD_GAME_CAMPAIGN/);
+    assert.match(createSql, /KEY `IDX_CARD_GAME_CAMPAIGN` \(`campagne_id`\)/);
+    assert.doesNotMatch(createSql, /UNIQ_CARD_GAME_CAMPAIGN/);
 
-    // Seed : feature flip présent et désactivé par défaut, version 20 enregistrée
     assert.match(seedSql, /'card-games'/);
     assert.match(seedSql, /\(20, NOW\(\)\)/);
+    assert.match(seedSql, /\(22,\s*NOW\(\)\)/);
+  });
+
+  it('définit la migration 23 et aligne le schéma fresh pour les noms de decks', () => {
+    const migration = loadMigrations().find((m: Migration) => m.id === 23);
+    assert.ok(migration, 'la migration 23 doit exister');
+    assert.equal(migration!.name, 'card_game_deck_names');
+    const statements = migration!.statements.join('\n');
+    assert.match(statements, /ADD COLUMN `name` varchar\(80\) NOT NULL DEFAULT ''/);
+    assert.match(statements, /UPDATE `card_game` SET `name` = CONCAT\('Sans nom ', `id`\)/);
+
+    const rootDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+    const createSql = fs.readFileSync(path.join(rootDir, 'data', 'create.sql'), 'utf-8');
+    const seedSql = fs.readFileSync(path.join(rootDir, 'data', 'seed.sql'), 'utf-8');
+    assert.match(createSql, /`name` varchar\(80\) NOT NULL DEFAULT ''/);
+    assert.match(seedSql, /\(23,\s*NOW\(\)\)/);
   });
 });
 

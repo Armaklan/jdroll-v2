@@ -17,6 +17,7 @@ import type { ForumPost } from '../types/index.js';
 
 const fakeView: CardGameView = {
   id: 1,
+  name: 'Réserve test',
   campaignId: 10,
   deckType: '32',
   settings: {
@@ -521,5 +522,87 @@ describe('CardGameController', () => {
     });
     assert.equal(validation.statusCode, 400);
     assert.equal(validation.json().error, 'La carte à jouer est requise');
+  });
+});
+
+describe('CardGameController — decks multiples', () => {
+  it('PUT transmet une liste de decks sans prendre l utilisateur dans le body', async (t) => {
+    const { app, calls } = await createHarness({
+      configure: async () => ({ configured: true }),
+      getCardGameView: async () => fakeView,
+    });
+    t.after(() => app.close());
+    const decks = [{
+      id: 4,
+      name: 'Réserve MJ',
+      deckType: '32',
+      handEnabled: true,
+      isPrivate: true,
+      allowedUserIds: [7],
+      discardEnabled: false,
+    }];
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/api/campaigns/10/card-game',
+      headers: { ...auth, 'x-test-user': '7' },
+      payload: { decks, userId: 999 },
+    });
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(calls.configure, [{
+      campaignId: 10,
+      userId: 7,
+      userProfil: 0,
+      decks,
+    }]);
+  });
+
+  it('PUT rejette un nom de deck vide ou trop long', async (t) => {
+    const { app, calls } = await createHarness();
+    t.after(() => app.close());
+
+    for (const name of ['   ', 'x'.repeat(81)]) {
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/api/campaigns/10/card-game',
+        headers: auth,
+        payload: { decks: [{ deckType: '32', name, handEnabled: true }] },
+      });
+      assert.equal(response.statusCode, 400);
+    }
+    assert.equal(calls.configure, undefined);
+  });
+
+  it('transmet deckId aux quatre actions qui ciblent un deck', async (t) => {
+    const { app, calls } = await createHarness({
+      getCardGameView: async () => fakeView,
+      draw: async () => ({ card: fakeCard, post: null }),
+      play: async () => ({ card: fakeCard, post: null }),
+      discard: async () => ({ card: fakeCard, post: null }),
+      shuffle: async () => ({ card: null, post: null }),
+    });
+    t.after(() => app.close());
+
+    const draw = await app.inject({
+      method: 'POST', url: '/api/campaigns/10/card-game/draw', headers: auth, payload: { deckId: 4 },
+    });
+    const play = await app.inject({
+      method: 'POST', url: '/api/campaigns/10/card-game/play', headers: auth, payload: { deckId: 4, cardId: 'c1' },
+    });
+    const discard = await app.inject({
+      method: 'POST', url: '/api/campaigns/10/card-game/discard', headers: auth, payload: { deckId: 4, cardId: 'c1' },
+    });
+    const shuffle = await app.inject({
+      method: 'POST', url: '/api/campaigns/10/card-game/shuffle-discard', headers: auth, payload: { deckId: 4 },
+    });
+
+    assert.ok([draw, play, discard, shuffle].every((response) => response.statusCode === 200));
+    assert.equal((calls.draw as any[])[0].deckId, 4);
+    assert.equal((calls.play as any[])[0].deckId, 4);
+    assert.equal((calls.play as any[])[0].cardId, 'c1');
+    assert.equal((calls.discard as any[])[0].deckId, 4);
+    assert.equal((calls.discard as any[])[0].cardId, 'c1');
+    assert.deepEqual(calls.shuffle, [{ campaignId: 10, userId: 7, deckId: 4 }]);
   });
 });

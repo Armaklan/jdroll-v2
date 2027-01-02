@@ -18,6 +18,10 @@ export interface CardGameSettings {
   playersHandPublic: boolean;
   mjHandEnabled: boolean;
   mjHandPublic: boolean;
+  handEnabled?: boolean;
+  isPrivate?: boolean;
+  allowedUserIds?: number[];
+  discardEnabled?: boolean;
 }
 
 export interface CardGameHand {
@@ -43,8 +47,9 @@ export interface CardGamePlay {
   postId: number | null;
 }
 
-export interface CardGameView {
+export interface CardGameDeckView {
   id: number;
+  name: string;
   campaignId: number;
   deckType: CardDeckType;
   settings: CardGameSettings;
@@ -54,7 +59,13 @@ export interface CardGameView {
   hands: CardGameHand[];
   recentPlays: CardGamePlay[];
   canManage: boolean;
+  canAct?: boolean;
   ownHandEnabled: boolean;
+}
+
+export interface CardGameView extends CardGameDeckView {
+  /** Tous les decks visibles ; absent dans une ancienne vue mono-deck. */
+  decks?: CardGameDeckView[];
 }
 
 export interface CardGameActionResult {
@@ -65,6 +76,7 @@ export interface CardGameActionResult {
 
 /** Corps de la route PUT /api/campaigns/:campaignId/card-game */
 export interface CardGameUpdatePayload {
+  name?: string;
   deckType: CardDeckType | null;
   customCards?: Array<{ label: string; imageUrl: string }>;
   playersHandEnabled: boolean;
@@ -73,17 +85,37 @@ export interface CardGameUpdatePayload {
   mjHandPublic: boolean;
 }
 
+export interface CardGameDeckConfigPayload {
+  id?: number;
+  name?: string;
+  deckType: CardDeckType;
+  customCards?: Array<{ label: string; imageUrl: string }>;
+  handEnabled: boolean;
+  playersHandPublic?: boolean;
+  mjHandPublic?: boolean;
+  isPrivate?: boolean;
+  allowedUserIds?: number[];
+  discardEnabled?: boolean;
+}
+
+export interface CardGameDecksUpdatePayload {
+  decks: CardGameDeckConfigPayload[];
+}
+
 export interface CardGameDrawPayload {
+  deckId?: number;
   topicId?: number;
 }
 
 export interface CardGamePlayPayload {
+  deckId?: number;
   cardId?: string;
   targetUserId?: number;
   topicId?: number;
 }
 
 export interface CardGameDiscardPayload {
+  deckId?: number;
   cardId: string;
   targetUserId?: number;
 }

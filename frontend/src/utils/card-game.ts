@@ -1,5 +1,8 @@
 import {
   CardDeckType,
+  CardGameDeckConfigPayload,
+  CardGameDeckView,
+  CardGameDecksUpdatePayload,
   CardGameHand,
   CardGameSettings,
   CardGameUpdatePayload,
@@ -142,6 +145,65 @@ export function buildCardGameUpdatePayload(
   return { deckType: deckChoice, ...base };
 }
 
+export interface BuildCardGameDecksUpdatePayloadInput {
+  id?: number;
+  name: string;
+  deckChoice: CardDeckType;
+  customCards: CustomCardRow[];
+  handEnabled: boolean;
+  playersHandPublic: boolean;
+  mjHandPublic: boolean;
+  isPrivate: boolean;
+  allowedUserIds: number[];
+  discardEnabled: boolean;
+}
+
+/** Construit le contrat PUT multi-decks sans toucher à l'ancien builder legacy. */
+export function buildCardGameDecksUpdatePayload(
+  decks: BuildCardGameDecksUpdatePayloadInput[]
+): CardGameDecksUpdatePayload {
+  return {
+    decks: decks.map((deck): CardGameDeckConfigPayload => {
+      const payload: CardGameDeckConfigPayload = {
+        ...(deck.id !== undefined ? { id: deck.id } : {}),
+        name: deck.name.trim(),
+        deckType: deck.deckChoice,
+        handEnabled: deck.handEnabled,
+        playersHandPublic: deck.playersHandPublic,
+        mjHandPublic: deck.mjHandPublic,
+        isPrivate: deck.isPrivate,
+        allowedUserIds: [...deck.allowedUserIds],
+        discardEnabled: deck.discardEnabled !== false,
+      };
+      if (deck.deckChoice === 'custom') {
+        payload.customCards = deck.customCards
+          .filter((card) => card.label.trim().length > 0 || card.imageUrl.trim().length > 0)
+          .map((card) => ({ label: card.label.trim(), imageUrl: card.imageUrl.trim() }));
+      }
+      return payload;
+    }),
+  };
+}
+
+/** Lit le nouveau contrat tout en acceptant une ancienne vue mono-deck. */
+export function getCardGameDecks(game: CardGameView | null): CardGameDeckView[] {
+  if (!game) return [];
+  return game.decks ?? [game];
+}
+
+export function getDeckTabLabel(deck: CardGameDeckView, _index: number): string {
+  const name = (deck.name ?? '').trim() || `Sans nom ${deck.id}`;
+  return `Deck - ${name}`;
+}
+
+export function isDiscardEnabled(settings: CardGameSettings): boolean {
+  return settings.discardEnabled !== false;
+}
+
+export function getNonEmptyHands<T extends CardGameHand>(hands: T[]): T[] {
+  return hands.filter((hand) => hand.cards.length > 0);
+}
+
 export interface CardGameViewer {
   userId: number;
   isMj: boolean;
@@ -265,7 +327,7 @@ export function shouldShowCardGameLink(input: ShouldShowCardGameLinkInput): bool
 
 /** Retourne la main de l'utilisateur courant dans la vue de jeu, si présente. */
 export function getOwnHand(
-  game: CardGameView | null,
+  game: CardGameDeckView | null,
   userId: number
 ): CardGameHand | null {
   if (!game) return null;

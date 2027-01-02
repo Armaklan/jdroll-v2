@@ -6,7 +6,7 @@ import {
   cardImageUrl,
   type StandardDeckType,
 } from '../../utils/card-catalog.js';
-import type { CardDeckType, CardGameCard, CardGameState } from '../../types/card-game.js';
+import type { CardDeckType, CardGameCard, CardGameSettings, CardGameState } from '../../types/card-game.js';
 
 /**
  * Construction des decks du Jeu de cartes et mélange déterministe (RNG injecté).
@@ -79,6 +79,23 @@ export function shuffleCardIds(ids: string[], rng: () => number): string[] {
     result[j] = tmp;
   }
   return result;
+}
+
+/**
+ * Place une carte jouée/défaussée. Sans défausse, elle retourne immédiatement
+ * dans la pioche et toute la pioche est mélangée avec le RNG injecté.
+ */
+export function discardOrRecycleCard(
+  state: CardGameState,
+  settings: CardGameSettings,
+  cardId: string,
+  rng: () => number
+): void {
+  if (settings.discardEnabled !== false) {
+    state.discardPile = [...state.discardPile, cardId];
+    return;
+  }
+  state.drawPile = shuffleCardIds([...state.drawPile, cardId], rng);
 }
 
 /**

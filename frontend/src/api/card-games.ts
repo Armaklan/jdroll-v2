@@ -2,6 +2,7 @@ import {
   CardGameActionResult,
   CardGameDiscardPayload,
   CardGameDrawPayload,
+  CardGameDecksUpdatePayload,
   CardGamePlayPayload,
   CardGameUpdatePayload,
   CardGameView,
@@ -46,7 +47,7 @@ export const cardGamesApi = {
 
   async updateCardGame(
     campaignId: number,
-    payload: CardGameUpdatePayload
+    payload: CardGameUpdatePayload | CardGameDecksUpdatePayload
   ): Promise<{ game: CardGameView | null }> {
     return request<{ game: CardGameView | null }>(`/api/campaigns/${campaignId}/card-game`, {
       method: 'PUT',
@@ -78,10 +79,10 @@ export const cardGamesApi = {
     });
   },
 
-  async shuffleDiscard(campaignId: number): Promise<CardGameActionResult> {
+  async shuffleDiscard(campaignId: number, deckId?: number): Promise<CardGameActionResult> {
     return request<CardGameActionResult>(`/api/campaigns/${campaignId}/card-game/shuffle-discard`, {
       method: 'POST',
-      body: JSON.stringify({}),
+      body: JSON.stringify(deckId === undefined ? {} : { deckId }),
     });
   },
 };

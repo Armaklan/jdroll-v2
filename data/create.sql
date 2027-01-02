@@ -314,10 +314,15 @@ CREATE TABLE `card_game` (
                              `id` int(10) UNSIGNED NOT NULL,
                              `campagne_id` int(10) UNSIGNED NOT NULL,
                              `deck_type` enum('32','54','tarot','custom') NOT NULL,
+                             `name` varchar(80) NOT NULL DEFAULT '',
                              `players_hand_enabled` tinyint(1) NOT NULL DEFAULT '0',
                              `players_hand_public` tinyint(1) NOT NULL DEFAULT '0',
                              `mj_hand_enabled` tinyint(1) NOT NULL DEFAULT '0',
                              `mj_hand_public` tinyint(1) NOT NULL DEFAULT '0',
+                             `hand_enabled` tinyint(1) NULL DEFAULT NULL,
+                             `is_private` tinyint(1) NOT NULL DEFAULT '0',
+                             `allowed_user_ids` longtext NULL,
+                             `discard_enabled` tinyint(1) NOT NULL DEFAULT '1',
                              `state` longtext NOT NULL,
                              `version` int(10) UNSIGNED NOT NULL DEFAULT '1',
                              `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -709,7 +714,7 @@ ALTER TABLE `feature_flip`
 --
 ALTER TABLE `card_game`
     ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `UNIQ_CARD_GAME_CAMPAIGN` (`campagne_id`);
+  ADD KEY `IDX_CARD_GAME_CAMPAIGN` (`campagne_id`);
 
 --
 -- Index pour la table `last_action`
